@@ -28,6 +28,16 @@ dotenv.config();
  * printed. Idempotent: re-running resets passwords, revokes sessions and
  * rewinds dev-new; balances already present are left alone.
  *
+ * Optional:
+ *   DEVICE_TEST_PREFIX=uat   names the set (default "dev"): uat-admin@…,
+ *                            employee codes UAT-MGR…, geofence "UAT test site".
+ *                            Lets a second, customer-facing set live in its own
+ *                            tenant without the "Device test" naming.
+ *   DEVICE_TEST_PORTAL=true  also creates two demo customers, each with an
+ *                            OWNER customer-portal login
+ *                            (<prefix>-customer1@…, <prefix>-customer2@…)
+ *                            using the same password.
+ *
  * Usage (prod VM, see memory gate-test-accounts-prod for the container recipe):
  *   NODE_ENV=development ALLOW_TEST_RESET_ENDPOINT=true \
  *   DEVICE_TEST_TENANT_CODE=GATE100 DEVICE_TEST_PASSWORD='<choose one>' \
@@ -43,6 +53,14 @@ const prisma = new PrismaClient({
 
 const MANAGER_ROLE = 'DEVICE_TEST_MANAGER';
 const DOMAIN = 'pingforce.test';
+
+const PREFIX = (process.env.DEVICE_TEST_PREFIX ?? 'dev').toLowerCase();
+if (!/^[a-z][a-z0-9]{1,11}$/.test(PREFIX))
+  throw new Error('DEVICE_TEST_PREFIX must be 2-12 letters or digits.');
+/** Default set keeps its original names so re-runs update the same rows. */
+const LABEL = PREFIX === 'dev' ? 'Device' : PREFIX.toUpperCase();
+const CODE = PREFIX === 'dev' ? 'DEVTEST' : PREFIX.toUpperCase();
+const SITE_NAME = `${LABEL} test site`;
 
 /** Team-scoped oversight plus the self-service actions a manager punches with. */
 const MANAGER_GRANTS: readonly [string, string, string][] = [
@@ -84,26 +102,26 @@ interface AccountSpec {
 
 const ACCOUNTS: readonly AccountSpec[] = [
   { key: 'admin', roleCode: 'ADMIN_MANAGER' },
-  { key: 'manager', roleCode: MANAGER_ROLE, employeeCode: 'DEVTEST-MGR' },
-  { key: 'office', roleCode: 'EMPLOYEE', employeeCode: 'DEVTEST-OFFICE' },
+  { key: 'manager', roleCode: MANAGER_ROLE, employeeCode: `${CODE}-MGR` },
+  { key: 'office', roleCode: 'EMPLOYEE', employeeCode: `${CODE}-OFFICE` },
   {
     key: 'field1',
     roleCode: 'EMPLOYEE_FIELD_STAFF',
-    employeeCode: 'DEVTEST-FIELD-1',
+    employeeCode: `${CODE}-FIELD-1`,
     fieldStaff: true,
     reportsToManager: true,
   },
   {
     key: 'field2',
     roleCode: 'EMPLOYEE_FIELD_STAFF',
-    employeeCode: 'DEVTEST-FIELD-2',
+    employeeCode: `${CODE}-FIELD-2`,
     fieldStaff: true,
     reportsToManager: true,
   },
   {
     key: 'new',
     roleCode: 'EMPLOYEE_FIELD_STAFF',
-    employeeCode: 'DEVTEST-NEW',
+    employeeCode: `${CODE}-NEW`,
     fieldStaff: true,
     onboarding: true,
   },
@@ -168,7 +186,7 @@ async function main(): Promise<void> {
       create: {
         tenantId,
         code,
-        name: code === MANAGER_ROLE ? 'Device test manager' : code,
+        name: code === MANAGER_ROLE ? `${LABEL} test manager` : code,
       },
       select: { id: true },
     });
@@ -213,11 +231,11 @@ async function main(): Promise<void> {
 
   const geofence = site
     ? ((await prisma.geofence.findFirst({
-        where: { tenantId, name: 'Device test site', deletedAt: null },
+        where: { tenantId, name: SITE_NAME, deletedAt: null },
         select: { id: true },
       })) ??
       (await prisma.geofence.create({
-        data: { tenantId, name: 'Device test site', active: true, ...site },
+        data: { tenantId, name: SITE_NAME, active: true, ...site },
         select: { id: true },
       })))
     : null;
@@ -230,7 +248,7 @@ async function main(): Promise<void> {
   const year = new Date().getUTCFullYear();
   const employeeIds = new Map<string, string>();
   for (const account of ACCOUNTS) {
-    const email = `dev-${account.key}@${DOMAIN}`;
+    const email = `${PREFIX}-${account.key}@${DOMAIN}`;
     const user = await prisma.user.upsert({
       where: { tenantId_email: { tenantId, email } },
       update: {
@@ -260,7 +278,7 @@ async function main(): Promise<void> {
       await prisma.userProfile.upsert({
         where: { userId: user.id },
         update: {},
-        create: { userId: user.id, firstName: 'Device', lastName },
+        create: { userId: user.id, firstName: LABEL, lastName },
       });
     }
 
@@ -283,7 +301,7 @@ async function main(): Promise<void> {
           tenantId,
           userId: user.id,
           employeeCode: account.employeeCode,
-          firstName: 'Device',
+          firstName: LABEL,
           lastName,
           primaryEmail: email,
           employmentStatus: 'ACTIVE',
@@ -358,16 +376,80 @@ async function main(): Promise<void> {
       data: { reportingManagerId: managerEmployeeId },
     });
 
-  console.log(`Device-test accounts ready in ${tenantCode}:`);
+  const portalEmails =
+    process.env.DEVICE_TEST_PORTAL === 'true'
+      ? await seedPortalUsers(tenantId, passwordHash)
+      : [];
+
+  console.log(`Test accounts ready in ${tenantCode}:`);
   for (const a of ACCOUNTS)
-    console.log(`  dev-${a.key}@${DOMAIN}  (${a.roleCode})`);
+    console.log(`  ${PREFIX}-${a.key}@${DOMAIN}  (${a.roleCode})`);
+  for (const email of portalEmails)
+    console.log(`  ${email}  (customer portal OWNER)`);
   console.log(
     `Leave entitlements for ${year}: ${leaveTypes.length} type(s). ` +
       (geofence
-        ? 'Geofence "Device test site" assigned.'
+        ? `Geofence "${SITE_NAME}" assigned.`
         : 'No geofence given: assign one in the admin portal before punching.'),
   );
   console.log('Password: the value of DEVICE_TEST_PASSWORD (not printed).');
+}
+
+/**
+ * Two demo customers with an OWNER portal login each, so portal cases (and
+ * "customer 1 can't open customer 2's complaint") can run without invite
+ * emails. Idempotent: re-running resets the password and signs them out.
+ */
+async function seedPortalUsers(
+  tenantId: string,
+  passwordHash: string,
+): Promise<string[]> {
+  const emails: string[] = [];
+  for (const n of [1, 2]) {
+    const customerCode = `${CODE}-CUST-${n}`;
+    const email = `${PREFIX}-customer${n}@${DOMAIN}`;
+    const customer = await prisma.customer.upsert({
+      where: { tenantId_customerCode: { tenantId, customerCode } },
+      update: { status: 'ACTIVE', deletedAt: null },
+      create: {
+        tenantId,
+        customerCode,
+        legalName: `${LABEL} Customer ${n}`,
+        displayName: `${LABEL} Customer ${n}`,
+        customerType: 'Retail',
+        primaryEmail: email,
+      },
+      select: { id: true },
+    });
+    const portalUser = await prisma.customerPortalUser.upsert({
+      where: { tenantId_email: { tenantId, email } },
+      update: {
+        customerId: customer.id,
+        passwordHash,
+        status: 'ACTIVE',
+        deletedAt: null,
+        tokenVersion: { increment: 1 },
+      },
+      create: {
+        tenantId,
+        customerId: customer.id,
+        email,
+        passwordHash,
+        firstName: LABEL,
+        lastName: `Customer ${n}`,
+        status: 'ACTIVE',
+        isPrimary: true,
+        portalRole: 'OWNER',
+      },
+      select: { id: true },
+    });
+    await prisma.refreshToken.updateMany({
+      where: { tenantId, portalUserId: portalUser.id, revokedAt: null },
+      data: { revokedAt: new Date(), revokeReason: 'DEVICE_TEST_SEED' },
+    });
+    emails.push(email);
+  }
+  return emails;
 }
 
 main()
