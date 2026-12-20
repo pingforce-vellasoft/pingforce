@@ -142,6 +142,8 @@
     "find-my-way": "^9.7.0",
     "brace-expansion": "^5.0.9",
     "qs": "6.16.0",
+    "cross-spawn": "7.1.2",
+    "websocket-driver": "0.8.3",
     "@prisma/config": {
       "deepmerge-ts": "8.0.0",
       "effect": "3.22.5"
