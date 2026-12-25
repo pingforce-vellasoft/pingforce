@@ -558,6 +558,8 @@ export class AuthService implements IAuthService {
       throw new UnauthorizedException('Current password is incorrect');
     }
 
+    this.passwordPolicy.assertNotPersonal(user.email, newPassword);
+
     // PWD-002: current + last N hashes may not be reused (PasswordPolicy.md §7)
     await this.passwordPolicy.assertNotReused(
       user.id,
@@ -609,11 +611,18 @@ export class AuthService implements IAuthService {
   }
 
   async googleAuth(dto: GoogleAuthDto) {
+    // Without our own client id the library skips the audience check, so a
+    // token Google issued to any other app would sign its owner in here.
+    const audience = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!audience) {
+      throw new UnauthorizedException('Google sign-in is not available');
+    }
+
     let payload;
     try {
       const ticket = await googleClient.verifyIdToken({
         idToken: dto.idToken,
-        audience: process.env.GOOGLE_CLIENT_ID as string,
+        audience,
       });
       payload = ticket.getPayload();
     } catch (e) {
@@ -701,6 +710,8 @@ export class AuthService implements IAuthService {
    * SELF_SIGNUP_OPEN env flag is set (open registration for dev/manual use).
    */
   async registerTenant(dto: RegisterTenantDto) {
+    this.passwordPolicy.assertNotPersonal(dto.adminEmail, dto.adminPassword);
+
     const fallbackTenantName = dto.tenantName || 'My Workspace';
     const selfSignupOpen = process.env.SELF_SIGNUP_OPEN === 'true';
 

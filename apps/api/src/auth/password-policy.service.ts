@@ -155,6 +155,19 @@ export class PasswordPolicyService {
   }
 
   /**
+   * PasswordPolicy.md §6: a password may not contain the account's email or
+   * its name part. Name parts under 4 letters are too common to match on.
+   */
+  assertNotPersonal(email: string | null, newPassword: string): void {
+    const name = email?.trim().toLowerCase().split('@')[0] ?? '';
+    if (name.length >= 4 && newPassword.toLowerCase().includes(name)) {
+      throw new BadRequestException(
+        'PWD-001: Password must not contain your email address or user name.',
+      );
+    }
+  }
+
+  /**
    * Rejects a new password matching the current hash or any of the last
    * `historyDepth` hashes (PWD-002).
    */

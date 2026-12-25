@@ -73,7 +73,7 @@ test('AUTH-005 rotation and logout revoke refresh tokens', async ({
 });
 
 for (const role of ['admin', 'employee'] as const) {
-  test(`AUTH-006 profile loads for a signed-in ${role}`, async ({
+  test(`N-AUTH-06 profile loads for a signed-in ${role}`, async ({
     request,
     accounts,
   }) => {

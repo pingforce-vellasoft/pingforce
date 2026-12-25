@@ -182,3 +182,24 @@ describe('PasswordPolicyService — history', () => {
     });
   });
 });
+
+describe('PasswordPolicyService — personal details (PWD-001)', () => {
+  const { service } = makeService();
+
+  it.each(['Ravi.Kumar@X.io-2026', 'my-RAVI.KUMAR-Pass1'])(
+    'refuses %s',
+    (password) => {
+      expect(() =>
+        service.assertNotPersonal('ravi.kumar@x.io', password),
+      ).toThrow(BadRequestException);
+    },
+  );
+
+  it('accepts unrelated passwords, very short names and no email', () => {
+    expect(() => {
+      service.assertNotPersonal('ravi.kumar@x.io', 'Quiet-River-4821');
+      service.assertNotPersonal('it@x.io', 'Quit-River-4821');
+      service.assertNotPersonal(null, 'Quiet-River-4821');
+    }).not.toThrow();
+  });
+});
