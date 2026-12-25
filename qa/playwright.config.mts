@@ -63,5 +63,11 @@ export default defineConfig({
       dependencies: ['api', 'chromium'],
       timeout: 180_000,
     },
+    // Stops Redis and the database, so nothing may run beside or after it.
+    {
+      name: 'outage',
+      testMatch: /outage\.spec\.ts/,
+      dependencies: ['auth-limits'],
+    },
   ],
 });

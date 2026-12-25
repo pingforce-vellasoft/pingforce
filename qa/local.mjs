@@ -66,6 +66,7 @@ if (action === 'init') {
               ...process.env,
               QA_BASE_URL: 'http://127.0.0.1:4300',
               QA_TEST_PASSWORD: secrets.QA_TEST_PASSWORD,
+              QA_OUTAGE_TESTS: 'true',
             },
           },
         )

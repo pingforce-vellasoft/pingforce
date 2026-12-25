@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
+import { retryRead } from './read-retry';
 
 const softDeleteModels = [
   'Tenant',
@@ -35,6 +36,8 @@ const softDeleteModels = [
   'VisitNote',
 ];
 
+type QueryFn = (args: unknown) => Promise<unknown>;
+
 function createPrismaClient() {
   const connectionString = process.env.DATABASE_URL!;
   // Bounded pool so a burst (morning check-in rush) queues instead of
@@ -65,7 +68,17 @@ function createPrismaClient() {
   return client.$extends({
     query: {
       $allModels: {
-        async $allOperations({ model, operation, args, query }) {
+        async $allOperations({ model, operation, args, query: run, ...rest }) {
+          // Prisma passes this without typing it. A read inside a transaction
+          // cannot be repeated on its own: the transaction is already lost.
+          const { __internalParams: internal } = rest as {
+            __internalParams?: { transaction?: unknown };
+          };
+          const execute = run as unknown as QueryFn;
+          const query: QueryFn = internal?.transaction
+            ? execute
+            : (queryArgs) => retryRead(operation, () => execute(queryArgs));
+
           if (!softDeleteModels.includes(model)) {
             return query(args);
           }

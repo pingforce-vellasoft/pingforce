@@ -6,7 +6,6 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { CacheModule } from '@nestjs/cache-manager';
 import { TerminusModule } from '@nestjs/terminus';
 import { BullModule } from '@nestjs/bull';
-import { redisStore } from 'cache-manager-redis-yet';
 import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { HealthController } from '../health/health.controller';
@@ -76,15 +75,9 @@ import { TestingService } from '../testing/testing.service';
             : undefined,
       },
     }),
-    CacheModule.registerAsync({
-      isGlobal: true,
-      inject: [ConfigService],
-      useFactory: async (config: ConfigService) => ({
-        store: await redisStore({
-          url: config.get<string>('REDIS_URL', 'redis://localhost:6379'),
-        }),
-      }),
-    }),
+    // In memory, per API instance. A second instance would need a shared store
+    // (Keyv + Redis) so permission changes reach both.
+    CacheModule.register({ isGlobal: true }),
     BullModule.forRootAsync({
       inject: [ConfigService],
       useFactory: async (config: ConfigService) => ({
