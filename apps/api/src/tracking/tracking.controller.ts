@@ -13,6 +13,7 @@ import { RbacGuard } from '../rbac/guards/rbac.guard';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import { TrackingService } from './tracking.service';
 import { PingBatchDto } from './dto/tracking.dto';
+import { queryInt } from '../common/utils/query-int';
 
 interface AuthRequest {
   user: {
@@ -68,7 +69,7 @@ export class TrackingController {
     return this.trackingService.getDailySummaries(
       req.user,
       employeeId,
-      limit ? parseInt(limit, 10) : undefined,
+      queryInt('limit', limit),
     );
   }
 }

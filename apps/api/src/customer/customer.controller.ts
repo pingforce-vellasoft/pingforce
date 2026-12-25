@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../rbac/guards/rbac.guard';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import { CurrentTenant } from '@pingforce-monorepo/shared';
+import { queryInt } from '../common/utils/query-int';
 
 @UseGuards(JwtAuthGuard, RbacGuard)
 @Controller('customers')
@@ -41,8 +42,8 @@ export class CustomerController {
   ) {
     return this.customerService.findAll(
       tenantId,
-      skip ? parseInt(skip, 10) : undefined,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('skip', skip),
+      queryInt('take', take),
     );
   }
 

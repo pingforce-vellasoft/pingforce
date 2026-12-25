@@ -25,6 +25,7 @@ import {
   UpdateServicePlanDto,
 } from './dto/service-plan.dto';
 import { CreateAddOnDto, UpdateAddOnDto } from './dto/addon.dto';
+import { queryInt } from '../../common/utils/query-int';
 
 /**
  * Staff-facing catalog management (3.8_CustomerPortal P3). Lives under
@@ -58,8 +59,8 @@ export class CatalogController {
     @Query('activeOnly') activeOnly?: string,
   ) {
     return this.catalog.listPlans(tenantId, {
-      skip: skip ? parseInt(skip, 10) : undefined,
-      take: take ? parseInt(take, 10) : undefined,
+      skip: queryInt('skip', skip),
+      take: queryInt('take', take),
       activeOnly: activeOnly === 'true',
     });
   }
@@ -106,8 +107,8 @@ export class CatalogController {
     @Query('activeOnly') activeOnly?: string,
   ) {
     return this.catalog.listAddOns(tenantId, {
-      skip: skip ? parseInt(skip, 10) : undefined,
-      take: take ? parseInt(take, 10) : undefined,
+      skip: queryInt('skip', skip),
+      take: queryInt('take', take),
       activeOnly: activeOnly === 'true',
     });
   }

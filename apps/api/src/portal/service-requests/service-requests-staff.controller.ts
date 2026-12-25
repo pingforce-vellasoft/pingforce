@@ -26,6 +26,7 @@ import {
   UpdatePortalSettingsDto,
   UpsertServiceRequestPolicyDto,
 } from './dto/portal-settings.dto';
+import { queryInt } from '../../common/utils/query-int';
 
 /**
  * Staff-facing service-request queue + portal commercial configuration
@@ -89,8 +90,8 @@ export class ServiceRequestsStaffController {
     return this.service.listQueue(tenantId, {
       status,
       assignedToId,
-      skip: skip ? parseInt(skip, 10) : undefined,
-      take: take ? parseInt(take, 10) : undefined,
+      skip: queryInt('skip', skip),
+      take: queryInt('take', take),
     });
   }
 
