@@ -185,6 +185,35 @@ describe('TenantEmailConfigService', () => {
     expect(prisma.tenantEmailConfig.findUnique).toHaveBeenCalledTimes(3);
   });
 
+  it('does not cache a lookup that began before the config was saved', async () => {
+    const { service, prisma } = makeService({ key: HEX_KEY });
+    let finishLookup: (row: null) => void = () => undefined;
+    prisma.tenantEmailConfig.findUnique.mockReturnValueOnce(
+      new Promise((resolve) => (finishLookup = resolve)),
+    );
+    const early = service.getTransport('t1');
+
+    const saved = {
+      host: 'smtp.x.io',
+      port: 587,
+      secure: false,
+      username: null,
+      passwordEnc: null,
+      fromAddress: 'help@x.io',
+      status: 'ACTIVE',
+    };
+    prisma.tenantEmailConfig.findUnique.mockResolvedValue(saved);
+    await service.upsert(
+      't1',
+      { host: saved.host, fromAddress: saved.fromAddress },
+      'admin',
+    );
+    finishLookup(null);
+    await early;
+
+    expect((await service.getTransport('t1'))?.fromAddress).toBe('help@x.io');
+  });
+
   describe('SMTP host restriction', () => {
     it.each(['10.0.0.5', '127.0.0.1', '169.254.169.254', 'internal.x.io'])(
       'refuses to save %s',

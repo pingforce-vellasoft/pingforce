@@ -520,6 +520,22 @@ jobs:
             # Fail before touching the stack if the synced compose is invalid.
             docker compose config >/dev/null
 
+            # Each deploy pulls a ~2 GB image tagged with its commit, and
+            # `image prune` only removes untagged ones, so they piled up until
+            # the disk was full. Keep the running image (the rollback target)
+            # and drop older ones before the backup and pull need the space.
+            running=$(docker inspect -f '{{.Config.Image}}' pingforce_api 2>/dev/null || true)
+            if [ -n "$running" ]; then
+              docker images --format '{{.Repository}}:{{.Tag}}' "${API_IMAGE%:*}" \
+                | grep -vxF -e "$running" -e "$API_IMAGE" \
+                | xargs -r docker rmi || true
+            fi
+            free_mb=$(df -Pm / | awk 'NR==2 {print $4}')
+            if [ "$free_mb" -lt 5120 ]; then
+              echo "::error::Only ${free_mb} MB free on the server; need 5 GB to deploy safely"
+              exit 1
+            fi
+
             # Snapshot before any migration runs. Backups are otherwise a
             # nightly cron, so a deploy could apply schema changes up to ~24h
             # after the last known-good dump — and `migrate deploy` executes

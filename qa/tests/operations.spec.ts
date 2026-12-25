@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect, bearer, credentials, type Session } from './fixtures';
 import { LEAVE_DAYS, MY_BALANCE_URL } from './leave-days';
-import { senderOfLatestTo } from './mailbox';
+import { senderOfCodeTo } from './mailbox';
 
 /**
  * Day-to-day operations: tenant email provider, push failures, duplicate
@@ -69,7 +69,7 @@ test('P2-NOT-02 a tenant email provider sends that tenant mail', async ({
       data: { purpose: 'EMAIL_VERIFICATION' },
     });
     expect(otp.status(), await otp.text()).toBe(200);
-    const sender = await senderOfLatestTo(
+    const sender = await senderOfCodeTo(
       request,
       credentials('employee').email,
       since,
