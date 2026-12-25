@@ -7,7 +7,7 @@ import '../../features/splash/splash_screen.dart';
 import '../../features/splash/tenant_resolution_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
-import '../../features/auth/presentation/force_change_password_screen.dart';
+import '../../features/auth/presentation/change_password_screen.dart';
 import '../../features/auth/presentation/biometric_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/onboarding/permissions_flow_screen.dart';
@@ -146,7 +146,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/auth/change-password',
         name: 'force-change-password',
-        builder: (context, state) => const ForceChangePasswordScreen(),
+        builder: (context, state) => const ChangePasswordScreen(forced: true),
       ),
 
       // First-login profile setup (+ white-label branding for tenant owners).
@@ -412,8 +412,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'change-password',
             name: 'change-password',
-            builder: (context, state) =>
-                const _PlaceholderScreen(name: 'Change Password'),
+            builder: (context, state) => const ChangePasswordScreen(),
           ),
           GoRoute(
             path: 'sessions',

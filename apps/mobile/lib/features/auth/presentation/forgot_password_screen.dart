@@ -443,7 +443,7 @@ class _NewPasswordStep extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.space1),
           Text(
-            'Your password must be at least 8 characters.',
+            passwordRulesHint,
             style: AppTypography.bodyMedium.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

@@ -310,7 +310,7 @@ class _LoginForm extends StatelessWidget {
           onChanged: onUsernameChanged,
           onSubmitted: (_) => passwordFocus.requestFocus(),
           decoration: InputDecoration(
-            labelText: 'Email / Employee ID',
+            labelText: 'Email',
             hintText: 'you@company.com',
             prefixIcon: const Icon(Icons.person_outline_rounded),
             errorText: loginState.usernameError,

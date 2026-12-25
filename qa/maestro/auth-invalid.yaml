@@ -17,7 +17,7 @@ tags: [smoke, auth]
     timeout: 30000
 - tapOn: 'Workspace Code'
 - inputText: 'QA_ALPHA'
-- tapOn: 'Email / Employee ID'
+- tapOn: 'Email'
 - inputText: 'absent@qa.pingforce.test'
 - tapOn: 'Password'
 - inputText: 'invalid-synthetic-password'

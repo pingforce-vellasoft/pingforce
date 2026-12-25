@@ -85,6 +85,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const SizedBox(height: 16),
               _SectionLabel('Security'),
               _NavTile(
+                icon: Icons.password_rounded,
+                title: 'Change password',
+                subtitle: 'Signs you out on all devices',
+                onTap: () => context.push('/profile/change-password'),
+              ),
+              _NavTile(
                 icon: Icons.logout_rounded,
                 title: 'Sign out everywhere',
                 subtitle: 'Revoke all other sessions',

@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../../../core/auth/auth_session.dart';
+import '../../../core/error/failures.dart';
 import '../../../core/navigation/app_shell.dart';
 import '../../../core/notifications/push_notifications_service.dart';
 import '../../../injection_container.dart';
@@ -123,10 +124,9 @@ class LoginNotifier extends Notifier<LoginState> {
     }
 
     if (state.username.trim().isEmpty) {
-      usernameError = 'Email or employee ID is required';
-    } else if (!_isValidEmail(state.username) &&
-        !_isValidEmployeeId(state.username)) {
-      usernameError = 'Enter a valid email or employee ID';
+      usernameError = 'Email is required';
+    } else if (!_isValidEmail(state.username)) {
+      usernameError = 'Enter a valid email address';
     }
 
     if (state.password.isEmpty) {
@@ -242,9 +242,6 @@ class LoginNotifier extends Notifier<LoginState> {
       RegExp(r'^[\w.+-]+@[\w-]+\.[a-z]{2,}$', caseSensitive: false)
           .hasMatch(s);
 
-  bool _isValidEmployeeId(String s) =>
-      RegExp(r'^[A-Za-z0-9_-]{3,20}$').hasMatch(s);
-
   AuthErrorCode _classifyAuthError(String raw) {
     if (raw.contains('401') || raw.contains('invalid_credentials')) {
       return AuthErrorCode.invalidCredentials;
@@ -327,6 +324,7 @@ class ForgotPasswordNotifier extends AutoDisposeNotifier<ForgotPasswordState> {
         state = state.copyWith(
           isLoading: false,
           otpSent: true,
+          otpError: null,
           countdownSeconds: 60,
           canResend: false,
         );
@@ -394,14 +392,8 @@ class ForgotPasswordNotifier extends AutoDisposeNotifier<ForgotPasswordState> {
   }
 
   Future<void> submitNewPassword() async {
-    String? passwordError;
+    final passwordError = passwordRuleError(state.newPassword);
     String? confirmPasswordError;
-
-    if (state.newPassword.length < 12) {
-      passwordError = 'Password must be at least 12 characters';
-    } else if (state.passwordStrength == PasswordStrength.weak) {
-      passwordError = 'Password is too weak — add numbers or symbols';
-    }
 
     if (!state.passwordsMatch) {
       confirmPasswordError = 'Passwords do not match';
@@ -437,12 +429,34 @@ class ForgotPasswordNotifier extends AutoDisposeNotifier<ForgotPasswordState> {
     );
 
     result.fold(
-      (_) => state = state.copyWith(
-        isLoading: false,
-        otpVerified: false,
-        otp: '',
-        otpError: 'Incorrect or expired code. Please try again.',
-      ),
+      (failure) {
+        if (failure is PasswordRefusedFailure && failure.reused) {
+          // The code is spent, so a new one can be asked for straight away.
+          _countdownTimer?.cancel();
+          state = state.copyWith(
+            isLoading: false,
+            otpVerified: false,
+            otp: '',
+            otpError: 'You used that password before. Tap Resend Code, then '
+                'choose a different one.',
+            countdownSeconds: 0,
+            canResend: true,
+          );
+        } else if (failure is CredentialFailure) {
+          state = state.copyWith(
+            isLoading: false,
+            otpVerified: false,
+            otp: '',
+            otpError: failure.message,
+          );
+        } else {
+          // The code is still good: stay here and say what went wrong.
+          state = state.copyWith(
+            isLoading: false,
+            passwordError: failure.message,
+          );
+        }
+      },
       (_) => state = state.copyWith(isLoading: false, isComplete: true),
     );
   }
