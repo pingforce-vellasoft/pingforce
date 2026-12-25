@@ -97,7 +97,7 @@ test('N-AUTH-04 Super Admin lands on Tenants without the workspace menus', async
     page.getByRole('heading', { name: 'Tenant Management' }),
   ).toBeVisible();
   const menu = page.locator('mat-nav-list');
-  await expect(menu.getByText('Subscriptions')).toBeVisible();
+  await expect(menu.getByText('Subscriptions', { exact: true })).toBeVisible();
   for (const item of ['Employees', 'Customers', 'Leave Approvals'])
     await expect(menu.getByText(item, { exact: true })).toHaveCount(0);
 });
@@ -127,7 +127,10 @@ test('N-AUTH-08 a session ended elsewhere returns to login and says so', async (
     .poll(async () => (await profile()).status(), { timeout: 10_000 })
     .toBe(401);
 
-  await page.locator('mat-nav-list').getByText('Employees').click();
+  await page
+    .locator('mat-nav-list')
+    .getByText('Employees', { exact: true })
+    .click();
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByText('Your session has ended')).toBeVisible();
   // Nothing is left to sign back in with.
