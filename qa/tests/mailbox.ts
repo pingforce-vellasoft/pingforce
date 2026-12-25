@@ -11,6 +11,7 @@ interface MessageSummary {
   readonly ID: string;
   readonly Subject: string;
   readonly Created: string;
+  readonly From: { readonly Address: string };
 }
 
 /**
@@ -24,7 +25,16 @@ export async function codeSentTo(
   to: string,
   since: Date,
 ): Promise<string> {
+  return (await codeMailTo(request, to, since)).code;
+}
+
+async function codeMailTo(
+  request: APIRequestContext,
+  to: string,
+  since: Date,
+): Promise<{ code: string; from: string }> {
   let code: string | undefined;
+  let from = '';
   await expect
     .poll(
       async () => {
@@ -44,7 +54,10 @@ export async function codeSentTo(
           const message = await request.get(`${MAIL}/message/${summary.ID}`);
           const { HTML } = (await message.json()) as { HTML: string };
           code = /\b(\d{6})\b/.exec(HTML.replace(/<[^>]+>/g, ' '))?.[1];
-          if (code) return 'received';
+          if (code) {
+            from = summary.From.Address;
+            return 'received';
+          }
         }
         return fresh.length ? 'mail without a code yet' : 'no mail yet';
       },
@@ -52,7 +65,7 @@ export async function codeSentTo(
     )
     .toBe('received');
   expect(code, `6-digit code in mail to ${to}`).toBeTruthy();
-  return code!;
+  return { code: code!, from };
 }
 
 /** True when no email reached `to` after `since` (waits a few seconds). */
@@ -71,33 +84,14 @@ export async function noMailTo(
   );
 }
 
-/** Sender address of the newest email to `to` sent after `since`. */
-export async function senderOfLatestTo(
+/**
+ * Sender address of the code email to `to` sent after `since`. Other mail to
+ * the same person (a leave decision still in the queue) is ignored.
+ */
+export async function senderOfCodeTo(
   request: APIRequestContext,
   to: string,
   since: Date,
 ): Promise<string> {
-  let from = '';
-  await expect
-    .poll(
-      async () => {
-        const search = await request.get(
-          `${MAIL}/search?query=${encodeURIComponent(`to:"${to}"`)}`,
-        );
-        const { messages } = (await search.json()) as {
-          messages: (MessageSummary & { From: { Address: string } })[];
-        };
-        const fresh = messages
-          .filter(
-            (m) => new Date(m.Created).getTime() >= since.getTime() - 1000,
-          )
-          .sort((a, b) => b.Created.localeCompare(a.Created));
-        if (!fresh.length) return 'no mail yet';
-        from = fresh[0].From.Address;
-        return 'received';
-      },
-      { timeout: 20_000, intervals: [500, 1_000] },
-    )
-    .toBe('received');
-  return from;
+  return (await codeMailTo(request, to, since)).from;
 }

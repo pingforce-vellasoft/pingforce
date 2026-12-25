@@ -45,6 +45,8 @@ const ALGO = 'aes-256-gcm';
 export class TenantEmailConfigService {
   private readonly logger = new Logger(TenantEmailConfigService.name);
   private readonly cache = new Map<string, CacheEntry>();
+  /** Bumped on every config change, so a load that began earlier isn't cached. */
+  private readonly versions = new Map<string, number>();
   private readonly encryptionKey: Buffer | null;
   private readonly allowedHosts: ReadonlySet<string>;
 
@@ -163,13 +165,18 @@ export class TenantEmailConfigService {
       update: data,
     });
 
-    this.cache.delete(tenantId);
+    this.invalidate(tenantId);
     return (await this.getMasked(tenantId)) as Record<string, unknown>;
+  }
+
+  private invalidate(tenantId: string): void {
+    this.versions.set(tenantId, (this.versions.get(tenantId) ?? 0) + 1);
+    this.cache.delete(tenantId);
   }
 
   async remove(tenantId: string): Promise<void> {
     await this.prisma.tenantEmailConfig.deleteMany({ where: { tenantId } });
-    this.cache.delete(tenantId);
+    this.invalidate(tenantId);
   }
 
   /**
@@ -182,6 +189,7 @@ export class TenantEmailConfigService {
     if (cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) {
       return cached.transport;
     }
+    const version = this.versions.get(tenantId);
 
     const cfg = await this.prisma.tenantEmailConfig.findUnique({
       where: { tenantId },
@@ -224,7 +232,9 @@ export class TenantEmailConfigService {
       }
     }
 
-    this.cache.set(tenantId, { transport, loadedAt: Date.now() });
+    if (this.versions.get(tenantId) === version) {
+      this.cache.set(tenantId, { transport, loadedAt: Date.now() });
+    }
     return transport;
   }
 }
