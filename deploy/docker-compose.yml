@@ -142,8 +142,20 @@ services:
       DATADIR: /var/lib/postgresql/data/pgdata
     volumes:
       - postgres_prod_data:/var/lib/postgresql/data
+    # Without a limit this log only grows: it reached ~950 MB on the 45 GB disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: '20m'
+        max-file: '3'
+    # Check over TCP: the local socket uses peer auth, so a check there logs a
+    # failed login every 10 seconds. Use the container's hostname rather than
+    # 127.0.0.1, because the image first runs a temporary setup server on
+    # 127.0.0.1 only, and `migrate` must not start against that one.
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER} -d ${DB_NAME}']
+      test:
+        - CMD-SHELL
+        - pg_isready -h "$$(hostname)" -U ${DB_USER} -d ${DB_NAME}
       interval: 10s
       timeout: 5s
       retries: 5
