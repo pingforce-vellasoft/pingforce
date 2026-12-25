@@ -549,6 +549,9 @@ jobs:
             # one-shots, so no separate migrate invocation is needed here.
             docker compose pull
             docker compose up -d
+            # Grafana reads provisioned dashboards only at startup, and `up -d`
+            # does not recreate it when just the mounted files changed.
+            docker compose restart grafana || echo 'grafana restart failed'
             docker image prune -f
 
       - name: Smoke test
@@ -558,4 +561,15 @@ jobs:
             curl -fsS --retry 10 --retry-delay 6 --retry-all-errors \
               --connect-timeout 10 --max-time 20 \
               "https://${host}/api/v1/health" > /dev/null
+            # Operator endpoints must never be open to the internet.
+            for check in '401 /api/queues' '404 /api/v1/metrics'; do
+              want=${check%% *}
+              path=${check#* }
+              got=$(curl -s -o /dev/null -w '%{http_code}' \
+                --connect-timeout 10 --max-time 20 "https://${host}${path}")
+              if [ "$got" != "$want" ]; then
+                echo "::error::https://${host}${path} answered ${got}, expected ${want}"
+                exit 1
+              fi
+            done
           done

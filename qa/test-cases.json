@@ -3000,6 +3000,42 @@
     "relatedUnitSuite": null
   },
   {
+    "id": "P1-API-12",
+    "module": "API platform",
+    "title": "Metrics are internal only",
+    "priority": "P1",
+    "requirement": "CLAUDE.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["GET /api/v1/metrics through the proxy"],
+    "expected": ["404"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/platform.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
+    "id": "P1-API-13",
+    "module": "API platform",
+    "title": "Queue dashboard login",
+    "priority": "P1",
+    "requirement": "CLAUDE.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["Open /api/queues without and with the operator login"],
+    "expected": ["401 without; 200 with"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/platform.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
     "id": "P4-LD-10",
     "module": "Leads",
     "title": "Default stages",

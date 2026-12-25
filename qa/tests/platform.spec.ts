@@ -117,3 +117,27 @@ test('P1-API-08 security headers present, framework not advertised', async ({
   expect(headers['content-security-policy']).toBeTruthy();
   expect(headers).not.toHaveProperty('x-powered-by');
 });
+
+test('P1-API-12 metrics are not reachable from outside', async ({
+  request,
+}) => {
+  expect((await request.get('/api/v1/metrics')).status()).toBe(404);
+});
+
+test('P1-API-13 queue dashboard needs its own login', async ({ request }) => {
+  const paths = ['/api/queues', '/api/queues/api/queues'];
+  for (const path of paths)
+    expect((await request.get(path)).status(), path).toBe(401);
+  const login = Buffer.from(`qa-ops:${process.env.QA_TEST_PASSWORD}`).toString(
+    'base64',
+  );
+  for (const path of paths)
+    expect(
+      (
+        await request.get(path, {
+          headers: { authorization: `Basic ${login}` },
+        })
+      ).status(),
+      path,
+    ).toBe(200);
+});
