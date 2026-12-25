@@ -19,6 +19,7 @@ import { SubscriptionsService } from './subscriptions.service';
 import { BillingAnalyticsService } from './billing-analytics.service';
 import { CreatePlanDto } from './dto/create-plan.dto';
 import { UpdatePlanDto } from './dto/update-plan.dto';
+import { queryInt } from '../common/utils/query-int';
 
 interface AuthRequest {
   user: { userId: string; tenantId: string };
@@ -54,7 +55,9 @@ export class BillingController {
   @Get('analytics/revenue-trend')
   @RequirePermission('BILLING', 'READ')
   revenueTrend(@Query('months') months?: string) {
-    return this.analytics.revenueTrend(months ? Number(months) : 6);
+    return this.analytics.revenueTrend(
+      queryInt('months', months, { min: 1, max: 120 }),
+    );
   }
 
   // ── Plans ─────────────────────────────────────────────────────────────────

@@ -55,6 +55,22 @@ test('P1-API-05 malformed id in the URL is a 400, not a 500', async ({
   expect(response.status(), await response.text()).toBe(400);
 });
 
+test('P1-API-05 text in a paging value is a 400, not a 500', async ({
+  request,
+  accounts,
+}) => {
+  for (const path of [
+    'notifications/feed?skip=skip',
+    'notifications/feed?take=take',
+    'employees?take=a',
+  ]) {
+    const response = await request.get(`/api/v1/${path}`, {
+      headers: bearer(accounts.admin),
+    });
+    expect(response.status(), `${path}: ${await response.text()}`).toBe(400);
+  }
+});
+
 test('P1-API-06 error bodies use the standard shape with no internals', async ({
   request,
   accounts,

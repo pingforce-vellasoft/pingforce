@@ -17,6 +17,7 @@ import { RequirePermission } from '../rbac/decorators/require-permission.decorat
 import { CurrentTenant } from '@pingforce-monorepo/shared';
 import { AuditService, AuditSearchFilters } from './audit.service';
 import { UpdateRetentionPolicyDto } from './dto/update-retention-policy.dto';
+import { queryInt } from '../common/utils/query-int';
 
 @Controller('audit')
 @UseGuards(JwtAuthGuard, RbacGuard)
@@ -119,10 +120,7 @@ export class AuditController {
     @CurrentTenant() tenantId: string,
     @Query('limit') limit?: string,
   ) {
-    return this.auditService.verifyChain(
-      tenantId,
-      limit ? parseInt(limit, 10) : undefined,
-    );
+    return this.auditService.verifyChain(tenantId, queryInt('limit', limit));
   }
 
   @Get('retention')
@@ -173,8 +171,8 @@ export class AuditController {
       requestId: q.requestId,
       from: q.from ? new Date(q.from) : undefined,
       to: q.to ? new Date(q.to) : undefined,
-      skip: q.skip ? parseInt(q.skip, 10) : undefined,
-      take: q.take ? parseInt(q.take, 10) : undefined,
+      skip: queryInt('skip', q.skip),
+      take: queryInt('take', q.take),
       includeArchived: q.includeArchived === 'true',
     };
   }

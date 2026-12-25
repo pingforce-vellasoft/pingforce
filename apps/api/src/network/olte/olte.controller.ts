@@ -22,6 +22,7 @@ import { NetworkFeatureGuard } from '../guards/network-feature.guard';
 import { OlteService } from './olte.service';
 import { CreateOlteDto } from './dto/create-olte.dto';
 import { UpdateOlteDto } from './dto/update-olte.dto';
+import { queryInt } from '../../common/utils/query-int';
 
 @UseGuards(JwtAuthGuard, RbacGuard, NetworkFeatureGuard)
 @Controller('network/oltes')
@@ -48,8 +49,8 @@ export class OlteController {
   ) {
     return this.olteService.findAll(
       tenantId,
-      skip ? parseInt(skip, 10) : undefined,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('skip', skip),
+      queryInt('take', take),
       status,
     );
   }

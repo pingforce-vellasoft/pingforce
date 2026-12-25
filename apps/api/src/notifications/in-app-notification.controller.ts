@@ -10,6 +10,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { StaffUserGuard } from '../common/guards/staff-user.guard';
 import { InAppNotificationService } from './in-app-notification.service';
+import { queryInt } from '../common/utils/query-int';
 
 interface AuthRequest {
   user: {
@@ -41,8 +42,8 @@ export class InAppNotificationController {
   ) {
     return this.service.list(req.user.tenantId, req.user.userId, {
       unreadOnly: unreadOnly === 'true',
-      skip: skip ? parseInt(skip, 10) : undefined,
-      take: take ? parseInt(take, 10) : undefined,
+      skip: queryInt('skip', skip),
+      take: queryInt('take', take),
     });
   }
 

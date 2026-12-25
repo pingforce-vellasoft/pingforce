@@ -28,6 +28,7 @@ import {
   AddVisitNoteDto,
 } from './dto/visit-action.dto';
 import { SyncVisitsDto } from './dto/sync-visits.dto';
+import { queryInt } from '../common/utils/query-int';
 
 /** Visit lifecycle API (3.2_GPSVisitManagement/API.md §4, §10). */
 @UseGuards(JwtAuthGuard, RbacGuard)
@@ -66,7 +67,7 @@ export class VisitsController {
       user.userId,
       { status, employeeId, customerId, from, to },
       cursor,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('take', take),
     );
   }
 
@@ -84,7 +85,7 @@ export class VisitsController {
       user.userId,
       status,
       cursor,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('take', take),
     );
   }
 

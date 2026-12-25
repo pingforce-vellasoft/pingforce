@@ -48,6 +48,7 @@ import {
   RequestExemptionDto,
   ReviewExemptionDto,
 } from './dto/tracking-gap.dto';
+import { queryInt } from '../common/utils/query-int';
 
 interface AuthRequest {
   user: {
@@ -105,8 +106,8 @@ export class AttendanceController {
     return this.correctionsService.listPending(
       req.user.tenantId,
       req.user.userId,
-      skip ? parseInt(skip, 10) : undefined,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('skip', skip),
+      queryInt('take', take),
     );
   }
 

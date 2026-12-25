@@ -15,6 +15,7 @@ import { PayrollService } from './payroll.service';
 import { CreateSalaryStructureDto } from './dto/create-salary-structure.dto';
 import { CreatePayrollCycleDto } from './dto/create-payroll-cycle.dto';
 import { GeneratePayslipDto } from './dto/generate-payslip.dto';
+import { queryInt } from '../common/utils/query-int';
 
 @UseGuards(JwtAuthGuard, RbacGuard)
 @Controller('payroll')
@@ -48,8 +49,8 @@ export class PayrollController {
   ) {
     return this.payrollService.getCycles(
       tenantId,
-      skip ? parseInt(skip, 10) : undefined,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('skip', skip),
+      queryInt('take', take),
     );
   }
 
@@ -64,8 +65,8 @@ export class PayrollController {
     return this.payrollService.getPayslips(
       tenantId,
       cycleId,
-      skip ? parseInt(skip, 10) : undefined,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('skip', skip),
+      queryInt('take', take),
     );
   }
 

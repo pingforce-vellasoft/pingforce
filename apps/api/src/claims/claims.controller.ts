@@ -18,6 +18,7 @@ import { RbacGuard } from '../rbac/guards/rbac.guard';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import { CreateClaimDto } from './dto/create-claim.dto';
 import { ProcessClaimDto } from './dto/process-claim.dto';
+import { queryInt } from '../common/utils/query-int';
 
 @UseGuards(JwtAuthGuard, RbacGuard)
 @Controller('claims')
@@ -47,8 +48,8 @@ export class ClaimsController {
     return this.claimsService.listPendingClaims(
       tenantId,
       currentUser.userId,
-      skip ? parseInt(skip, 10) : undefined,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('skip', skip),
+      queryInt('take', take),
     );
   }
 

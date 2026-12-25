@@ -32,6 +32,7 @@ import {
   CurrentUser,
   CurrentUserContext,
 } from '@pingforce-monorepo/shared';
+import { queryInt } from '../common/utils/query-int';
 
 @UseGuards(JwtAuthGuard, RbacGuard)
 @Controller('leads')
@@ -73,7 +74,7 @@ export class LeadController {
       tenantId,
       user.userId,
       cursor,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('take', take),
     );
   }
 
@@ -89,7 +90,7 @@ export class LeadController {
       tenantId,
       user.userId,
       cursor,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('take', take),
     );
   }
 

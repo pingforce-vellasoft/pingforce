@@ -24,6 +24,7 @@ import { UpdateConnectionDto } from './dto/update-connection.dto';
 import { MoveConnectionDto } from './dto/move-connection.dto';
 import { SplitConnectionDto } from './dto/split-connection.dto';
 import { MergeConnectionDto } from './dto/merge-connection.dto';
+import { queryInt } from '../../common/utils/query-int';
 
 @UseGuards(JwtAuthGuard, RbacGuard, NetworkFeatureGuard)
 @Controller('network/connections')
@@ -51,8 +52,8 @@ export class ConnectionController {
     return this.connectionService.findAssigned(
       tenantId,
       currentUser.userId,
-      skip ? parseInt(skip, 10) : undefined,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('skip', skip),
+      queryInt('take', take),
     );
   }
 
@@ -91,8 +92,8 @@ export class ConnectionController {
     return this.connectionService.getHistory(
       tenantId,
       id,
-      skip ? parseInt(skip, 10) : undefined,
-      take ? parseInt(take, 10) : undefined,
+      queryInt('skip', skip),
+      queryInt('take', take),
     );
   }
 

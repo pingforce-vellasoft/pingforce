@@ -22,6 +22,7 @@ import {
   CurrentUser,
   CurrentUserContext,
 } from '@pingforce-monorepo/shared';
+import { queryInt } from '../common/utils/query-int';
 
 @UseGuards(JwtAuthGuard, RbacGuard)
 @Controller('employees')
@@ -64,7 +65,7 @@ export class EmployeeController {
     @Query('cursor') cursor?: string,
     @Query('take') take?: string,
   ) {
-    const takeVal = take ? parseInt(take, 10) : 50;
+    const takeVal = queryInt('take', take) ?? 50;
     return this.employeeService.findAll(tenantId, user.userId, {
       cursor,
       take: takeVal,
