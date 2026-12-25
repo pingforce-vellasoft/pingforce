@@ -68,6 +68,10 @@ export class PasswordResetService {
     newPassword: string,
     requestMeta?: { ip?: string; requestId?: string },
   ) {
+    // Checked before the code is used up, against the submitted email only, so
+    // it says nothing about whether the account exists.
+    this.passwordPolicy.assertNotPersonal(email, newPassword);
+
     const tenant = await this.prisma.tenant.findUnique({
       where: { code: tenantCode },
     });

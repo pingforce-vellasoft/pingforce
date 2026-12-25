@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test, expect, bearer } from './fixtures';
 
 test.beforeEach(async ({ page, baseURL }) => {
   // Also prevents a accidentally production-built admin from sending credentials to live APIs.
@@ -25,7 +26,7 @@ test('WEB-AUTH-002 admin credential login reaches dashboard', async ({
     throw new Error('QA_TEST_PASSWORD is required');
   await page.goto('/login');
   await page.getByLabel('Workspace ID (Tenant)').fill('QA_ALPHA');
-  await page.getByLabel('Email or Username').fill('admin@qa.pingforce.test');
+  await page.getByLabel('Email').fill('admin@qa.pingforce.test');
   await page
     .getByLabel('Password', { exact: true })
     .fill(process.env.QA_TEST_PASSWORD);
@@ -42,4 +43,97 @@ test('WEB-AUTH-002 admin credential login reaches dashboard', async ({
   const me = await profile;
   expect(me.status(), `/auth/me: ${await me.text()}`).toBe(200);
   await expect(page).toHaveURL(/\/dashboard/);
+});
+
+async function signIn(
+  page: Page,
+  workspace: string,
+  email: string,
+  password = process.env.QA_TEST_PASSWORD ?? '',
+): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel('Workspace ID (Tenant)').fill(workspace);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+}
+
+test('N-AUTH-05 login form checks fields and hides why a sign-in failed', async ({
+  page,
+}) => {
+  // Login is limited to 10 a minute; the API tests just before used some.
+  test.setTimeout(120_000);
+  await new Promise((resolve) => setTimeout(resolve, 61_000));
+  await page.goto('/login');
+  const submit = page.getByRole('button', { name: 'Sign In', exact: true });
+  await page.getByLabel('Email').focus();
+  await page.getByLabel('Password', { exact: true }).focus();
+  await page.getByLabel('Workspace ID (Tenant)').focus();
+  await expect(page.getByText('Email is required')).toBeVisible();
+  await expect(page.getByText('Password is required')).toBeVisible();
+  await expect(submit).toBeDisabled();
+
+  await page.getByLabel('Email').fill('not-an-email');
+  await page.getByLabel('Password', { exact: true }).fill('anything');
+  await expect(page.getByText('Enter a valid email address')).toBeVisible();
+  await expect(submit).toBeDisabled();
+
+  // An unknown email, so no seeded account collects a failed attempt.
+  await signIn(page, 'QA_ALPHA', 'nobody@qa.pingforce.test', 'wrong-password');
+  await expect(
+    page.getByText('Invalid credentials or workspace ID'),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
+  // Google sign-in is not built: N-AUTH-07 expects no button.
+  await expect(page.getByText(/google/i)).toHaveCount(0);
+});
+
+test('N-AUTH-04 Super Admin lands on Tenants without the workspace menus', async ({
+  page,
+}) => {
+  await signIn(page, '', 'super@qa.pingforce.test');
+  await expect(page).toHaveURL(/\/dashboard\/platform\/tenants/);
+  await expect(
+    page.getByRole('heading', { name: 'Tenant Management' }),
+  ).toBeVisible();
+  const menu = page.locator('mat-nav-list');
+  await expect(menu.getByText('Subscriptions', { exact: true })).toBeVisible();
+  for (const item of ['Employees', 'Customers', 'Leave Approvals'])
+    await expect(menu.getByText(item, { exact: true })).toHaveCount(0);
+});
+
+test('N-AUTH-08 a session ended elsewhere returns to login and says so', async ({
+  page,
+  request,
+  accounts,
+}) => {
+  await signIn(page, 'QA_ALPHA', 'approver@qa.pingforce.test');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const token = await page.evaluate(() =>
+    localStorage.getItem('pingforce_admin_token'),
+  );
+  const profile = () =>
+    request.get('/api/v1/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  const { userId } = (await (await profile()).json()) as { userId: string };
+  const ended = await request.post(
+    `/api/v1/security/users/${userId}/sessions/revoke-all`,
+    { headers: bearer(accounts.admin) },
+  );
+  expect(ended.ok(), await ended.text()).toBeTruthy();
+  // The API may answer from its 5 s user cache first.
+  await expect
+    .poll(async () => (await profile()).status(), { timeout: 10_000 })
+    .toBe(401);
+
+  await page
+    .locator('mat-nav-list')
+    .getByText('Employees', { exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByText('Your session has ended')).toBeVisible();
+  // Nothing is left to sign back in with.
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/login/);
 });

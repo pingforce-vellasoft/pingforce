@@ -49,6 +49,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
         </mat-card-header>
 
         <mat-card-content>
+          @if (authService.sessionEnded()) {
+            <p class="session-ended" role="status">
+              Your session has ended. Please sign in again.
+            </p>
+          }
           <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
             <mat-form-field appearance="fill" class="full-width">
               <mat-label>Workspace ID (Tenant)</mat-label>
@@ -61,11 +66,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
             </mat-form-field>
 
             <mat-form-field appearance="fill" class="full-width">
-              <mat-label>Email or Username</mat-label>
-              <input matInput formControlName="username" type="text" />
+              <mat-label>Email</mat-label>
+              <input matInput formControlName="username" type="email" />
               <mat-icon matIconPrefix>person</mat-icon>
               @if (loginForm.get('username')?.hasError('required')) {
-                <mat-error> Username is required </mat-error>
+                <mat-error> Email is required </mat-error>
+              } @else if (loginForm.get('username')?.hasError('email')) {
+                <mat-error> Enter a valid email address </mat-error>
               }
             </mat-form-field>
 
@@ -158,6 +165,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
         margin-bottom: 16px;
         text-align: center;
       }
+      .session-ended {
+        font-size: 14px;
+        margin-bottom: 16px;
+        text-align: center;
+      }
       .spin-icon {
         animation: spin 1.5s linear infinite;
         vertical-align: middle;
@@ -176,7 +188,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 })
 export class LoginComponent {
   private fb = inject(FormBuilder);
-  private authService = inject(AuthService);
+  protected readonly authService = inject(AuthService);
   private router = inject(Router);
 
   loginForm: FormGroup;
@@ -187,7 +199,7 @@ export class LoginComponent {
   constructor() {
     this.loginForm = this.fb.group({
       tenantId: [''],
-      username: ['', Validators.required],
+      username: ['', [Validators.required, Validators.email]],
       password: ['', Validators.required],
     });
   }
@@ -216,6 +228,9 @@ export class LoginComponent {
               // New self-signup admin: complete the mandatory onboarding wizard
               // (profile + optional white-label) before the dashboard.
               this.router.navigate(['/onboarding']);
+            } else if (profile?.roleCode === 'SUPER_ADMIN') {
+              // The dashboard shows one workspace's data; a platform admin has none.
+              this.router.navigate(['/dashboard/platform/tenants']);
             } else {
               this.router.navigate(['/dashboard']);
             }

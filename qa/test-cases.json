@@ -102,8 +102,8 @@
     "steps": ["Refresh twice using the old token"],
     "expected": ["Replay rejects and revokes the token family"],
     "automation": {
-      "status": "planned",
-      "file": null
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
     },
     "relatedUnitSuite": "apps/api/src/auth/auth.service.refresh.spec.ts"
   },
@@ -120,8 +120,8 @@
     "steps": ["Suspend a synthetic account/tenant and attempt login"],
     "expected": ["Login rejected without leaking tenant data"],
     "automation": {
-      "status": "planned",
-      "file": null
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
     },
     "relatedUnitSuite": "apps/api/src/auth/auth.service.refresh.spec.ts"
   },
@@ -140,8 +140,8 @@
     ],
     "expected": ["One-time valid OTP changes password; sessions invalidated"],
     "automation": {
-      "status": "planned",
-      "file": null
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
     },
     "relatedUnitSuite": "apps/api/src/auth/auth.service.refresh.spec.ts"
   },
@@ -2193,10 +2193,10 @@
       "Synthetic mailbox (Mailpit) reachable at /__qa-mail/ in the QA stack only"
     ],
     "steps": [
-      "Request reset (and for an unknown email); confirm wrong, right, reused code; sign in old and new"
+      "Request reset (and for an unknown email); confirm expired, wrong, right, reused code; sign in old and new"
     ],
     "expected": [
-      "Same answer for unknown email; wrong 401; right 200; reuse 401; old password 401; new 200"
+      "Same answer for unknown email; expired and wrong 401; right 200; reuse 401; old password 401; new 200; earlier sessions end"
     ],
     "automation": {
       "status": "implemented-unverified",
@@ -2214,13 +2214,13 @@
       "Isolated QA database seeded with QA_ALPHA, QA_BETA and the billing plan catalogue",
       "Synthetic mailbox (Mailpit) reachable at /__qa-mail/ in the QA stack only"
     ],
-    "steps": ["Request an OTP; verify wrong, right, reused"],
+    "steps": ["Request an OTP; verify expired, wrong, right, reused"],
     "expected": ["Only the right code once"],
     "automation": {
       "status": "implemented-unverified",
       "file": "qa/tests/auth-limits.spec.ts"
     },
-    "relatedUnitSuite": null
+    "relatedUnitSuite": "apps/api/src/auth/otp.service.spec.ts"
   },
   {
     "id": "P2-AUTH-19",
@@ -3623,5 +3623,185 @@
       "file": "qa/tests/outage.spec.ts"
     },
     "relatedUnitSuite": "apps/api/src/prisma/read-retry.spec.ts"
+  },
+  {
+    "id": "P2-AUTH-02",
+    "module": "Authentication",
+    "title": "Wrong workspace",
+    "priority": "P0",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["Right email and password with another workspace's code"],
+    "expected": ["401 with the same message as a wrong password"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
+    "id": "P2-AUTH-04",
+    "module": "Authentication",
+    "title": "Refresh rotation and replay",
+    "priority": "P0",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["Refresh, then present the old refresh token again"],
+    "expected": ["401 and every session of that user ends"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
+    },
+    "relatedUnitSuite": "apps/api/src/auth/auth.service.refresh.spec.ts"
+  },
+  {
+    "id": "P2-AUTH-09",
+    "module": "Authentication",
+    "title": "Throttling",
+    "priority": "P0",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["Keep failing sign-ins from one IP"],
+    "expected": ["429 while other routes keep answering"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
+    "id": "N-AUTH-04",
+    "module": "Authentication",
+    "title": "Super Admin sign-in",
+    "priority": "P0",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["Sign in to the admin portal without a workspace code"],
+    "expected": ["Lands on Tenants; workspace menus hidden"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/web.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
+    "id": "N-AUTH-05",
+    "module": "Authentication",
+    "title": "Login form validation",
+    "priority": "P2",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["Leave fields empty; bad email; unknown account"],
+    "expected": ["Field errors, button disabled, generic failure message"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/web.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
+    "id": "N-AUTH-06",
+    "module": "Authentication",
+    "title": "Current user profile",
+    "priority": "P1",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["GET auth/me as admin, manager and field staff"],
+    "expected": ["Own role and workspace; only known fields, no secrets"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
+    "id": "N-AUTH-07",
+    "module": "Authentication",
+    "title": "Google sign-in not set up",
+    "priority": "P2",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["POST auth/google with a junk token; look at the login page"],
+    "expected": ["401, never 500; no Google button"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
+    },
+    "relatedUnitSuite": "apps/api/src/auth/auth.service.google.spec.ts"
+  },
+  {
+    "id": "N-AUTH-08",
+    "module": "Authentication",
+    "title": "Session ended elsewhere",
+    "priority": "P2",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["End the portal session from another account, then open a menu"],
+    "expected": ["Back at login with a session ended message"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/web.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
+    "id": "N-AUTH-09",
+    "module": "Authentication",
+    "title": "Tampered access token",
+    "priority": "P0",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["Change the payload or signature; send an unsigned token"],
+    "expected": ["401 each time"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
+    "id": "N-AUTH-10",
+    "module": "Authentication",
+    "title": "Password strength rules",
+    "priority": "P1",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/LoginFlow.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": ["Change password to: too short, no digit, containing the email"],
+    "expected": ["400 naming the broken rule"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/auth-limits.spec.ts"
+    },
+    "relatedUnitSuite": "apps/api/src/auth/password-policy.service.spec.ts"
   }
 ]

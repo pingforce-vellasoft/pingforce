@@ -10,6 +10,7 @@ import {
 import { newHandset, signedPunch } from './punch-signing';
 import { codeSentTo } from './mailbox';
 import { LEAVE_DAYS } from './leave-days';
+import { canEditDatabase, expireCodes } from './qa-database';
 import { randomUUID } from 'node:crypto';
 
 /**
@@ -148,6 +149,108 @@ test('P2-AUTH-07/16/06 session revoke, admin force logout, logout everywhere', a
   });
   expect(all.status(), await all.text()).toBe(200);
   await expectSignedOut(request, deviceB);
+});
+
+/**
+ * Refresh-token replay ends every session, tampered tokens are refused, the
+ * profile carries no secrets, weak passwords name the broken rule, and Google
+ * sign-in stays closed. Fresh rate-limit window; 4 logins.
+ */
+test('P2-AUTH-04 + AUTH-006 + N-AUTH-06/07/09/10 replay, tampering, profile, password rules', async ({
+  request,
+  accounts,
+}) => {
+  test.setTimeout(150_000);
+  await freshLoginWindow();
+
+  // P2-AUTH-04 / AUTH-006: a used refresh token presented again is treated as
+  // stolen: refused, and every session of that user ends.
+  const stolen = await login(request, 'sessions');
+  const otherDevice = await login(request, 'sessions');
+  const rotated = await refresh(request, stolen);
+  expect(rotated.status(), await rotated.text()).toBe(200);
+  const current = (await rotated.json()) as Session;
+  expect((await me(request, current)).status()).toBe(200);
+  expect((await refresh(request, stolen)).status(), 'replay').toBe(401);
+  await expectSignedOut(request, current);
+  await expectSignedOut(request, otherDevice);
+  const session = await login(request, 'sessions');
+
+  // N-AUTH-09: any change to the token is refused, and so is an unsigned one.
+  const [header, payload, signature] = session.accessToken.split('.');
+  const claims = JSON.parse(
+    Buffer.from(payload, 'base64url').toString(),
+  ) as Record<string, unknown>;
+  const encode = (value: object) =>
+    Buffer.from(JSON.stringify(value)).toString('base64url');
+  const flipped = (signature[10] === 'A' ? 'B' : 'A') + signature.slice(11);
+  for (const [name, token] of Object.entries({
+    payload: [header, encode({ ...claims, tenantId: 'SYSTEM' }), signature],
+    signature: [header, payload, signature.slice(0, 10) + flipped],
+    unsigned: [encode({ alg: 'none', typ: 'JWT' }), payload, ''],
+  })) {
+    const response = await request.get('/api/v1/employees', {
+      headers: { Authorization: `Bearer ${token.join('.')}` },
+    });
+    expect(response.status(), `tampered ${name}`).toBe(401);
+  }
+
+  // N-AUTH-06: each role sees its own identity, and only known fields.
+  const allowed = [
+    'userId',
+    'tenantId',
+    'workspaceId',
+    'workspaceName',
+    'email',
+    'roleCode',
+    'isOnboarded',
+    'firstName',
+    'lastName',
+    'avatar',
+    'mustChangePassword',
+    'isAttendanceEnabled',
+    'sessionId',
+  ];
+  for (const [role, roleCode, signedIn] of [
+    ['admin', 'ADMIN_MANAGER', accounts.admin],
+    ['manager', 'QA_TEAM_MANAGER', await login(request, 'manager')],
+    ['employee', 'EMPLOYEE_FIELD_STAFF', accounts.employee],
+  ] as const) {
+    const profile = (await (await me(request, signedIn)).json()) as Record<
+      string,
+      unknown
+    >;
+    expect(profile).toMatchObject({
+      email: credentials(role).email,
+      roleCode,
+      workspaceId: 'QA_ALPHA',
+    });
+    expect(
+      Object.keys(profile).filter((key) => !allowed.includes(key)),
+      `${role} profile fields`,
+    ).toEqual([]);
+  }
+
+  // N-AUTH-10: weak passwords are refused with the rule that failed (an
+  // accepted strong one is covered by P2-AUTH-21).
+  for (const [newPassword, rule] of [
+    ['Ab1!short', 'at least 12 characters'],
+    ['NoDigitsHere!!', 'a number'],
+    [`Qa1!${credentials('sessions').email}`, 'your email address'],
+  ]) {
+    const refused = await request.post('/api/v1/auth/change-password', {
+      headers: bearer(session),
+      data: { currentPassword: credentials('sessions').password, newPassword },
+    });
+    expect(refused.status(), await refused.text()).toBe(400);
+    expect(await refused.text()).toContain(rule);
+  }
+
+  // N-AUTH-07: Google sign-in is not set up: refused, never an error.
+  const google = await request.post('/api/v1/auth/google', {
+    data: { idToken: 'junk', tenantCode: 'QA_ALPHA' },
+  });
+  expect(google.status(), await google.text()).toBe(401);
 });
 
 /**
@@ -628,6 +731,18 @@ test('P2-AUTH-20/21/15 + P2-EMP-01 temporary password, change, reuse, deactivate
       data: { email, password, tenantCode: 'QA_ALPHA' },
     });
 
+  // P2-AUTH-02: the right email and password with another workspace's code
+  // read exactly like a wrong password.
+  const elsewhere = await request.post('/api/v1/auth/login', {
+    data: { email, password: tempPassword, tenantCode: 'QA_BETA' },
+  });
+  const wrongPassword = await signIn(`wrong-${tagged}`);
+  expect(elsewhere.status(), await elsewhere.text()).toBe(401);
+  expect(wrongPassword.status()).toBe(401);
+  expect((await elsewhere.json()).message).toBe(
+    (await wrongPassword.json()).message,
+  );
+
   // P2-AUTH-20: the temporary password signs in, but nothing else works
   // until it is changed.
   const first = await signIn(tempPassword);
@@ -758,15 +873,17 @@ test('P2-AUTH-17/18/19 + P2-TEN-01..04 reset, OTP, self-signup by email code', a
       tenantCode: 'QA_ALPHA',
     },
   });
-  const sinceReset = new Date();
-  const asked = await request.post('/api/v1/auth/reset-password', {
+  // AUTH-008: a session from before the reset must not survive it.
+  const beforeReset = await login(request, 'reset');
+  let sinceReset = new Date();
+  let asked = await request.post('/api/v1/auth/reset-password', {
     data: { email: resetUser.email, tenantCode: 'QA_ALPHA' },
   });
   expect(asked.status(), await asked.text()).toBe(200);
   // No account enumeration: unknown email gets the same answer.
   expect(unknown.status()).toBe(200);
   expect(await unknown.json()).toEqual(await asked.json());
-  const resetCode = await codeSentTo(request, resetUser.email, sinceReset);
+  let resetCode = await codeSentTo(request, resetUser.email, sinceReset);
   const confirm = (otp: string, newPassword: string) =>
     request.post('/api/v1/auth/reset-password/confirm', {
       data: {
@@ -777,6 +894,22 @@ test('P2-AUTH-17/18/19 + P2-TEN-01..04 reset, OTP, self-signup by email code', a
       },
     });
   const newPassword = strongPassword();
+  if (canEditDatabase) {
+    // An expired code is refused; asking again sends one that works.
+    expireCodes(resetUser.email);
+    expect(
+      (await confirm(resetCode, newPassword)).status(),
+      'expired code',
+    ).toBe(401);
+    // codeSentTo allows 1 s of clock skew: do not pick up the expired code.
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    sinceReset = new Date();
+    asked = await request.post('/api/v1/auth/reset-password', {
+      data: { email: resetUser.email, tenantCode: 'QA_ALPHA' },
+    });
+    expect(asked.status(), await asked.text()).toBe(200);
+    resetCode = await codeSentTo(request, resetUser.email, sinceReset);
+  }
   expect(
     (await confirm(wrongCode(resetCode), newPassword)).status(),
     'wrong code',
@@ -787,6 +920,7 @@ test('P2-AUTH-17/18/19 + P2-TEN-01..04 reset, OTP, self-signup by email code', a
     (await confirm(resetCode, strongPassword())).status(),
     'code reused',
   ).toBe(401);
+  await expectSignedOut(request, beforeReset);
   expect((await attempt(request, 'reset')).status(), 'old password').toBe(401);
   expect(
     (await attempt(request, 'reset', newPassword)).status(),
@@ -795,22 +929,28 @@ test('P2-AUTH-17/18/19 + P2-TEN-01..04 reset, OTP, self-signup by email code', a
 
   // P2-AUTH-18: OTP for the signed-in employee; wrong, right, reused.
   const staff = bearer(accounts.employee);
-  const sinceOtp = new Date();
-  const otpAsked = await request.post('/api/v1/auth/otp/request', {
-    headers: staff,
-    data: { purpose: 'EMAIL_VERIFICATION' },
-  });
-  expect(otpAsked.status(), await otpAsked.text()).toBe(200);
-  const otp = await codeSentTo(
-    request,
-    credentials('employee').email,
-    sinceOtp,
-  );
+  const requestOtp = async (): Promise<string> => {
+    const sinceOtp = new Date();
+    const otpAsked = await request.post('/api/v1/auth/otp/request', {
+      headers: staff,
+      data: { purpose: 'EMAIL_VERIFICATION' },
+    });
+    expect(otpAsked.status(), await otpAsked.text()).toBe(200);
+    return codeSentTo(request, credentials('employee').email, sinceOtp);
+  };
+  let otp = await requestOtp();
   const verify = (code: string) =>
     request.post('/api/v1/auth/otp/verify', {
       headers: staff,
       data: { purpose: 'EMAIL_VERIFICATION', otp: code },
     });
+  if (canEditDatabase) {
+    expireCodes(credentials('employee').email);
+    expect((await verify(otp)).ok(), 'expired OTP').toBeFalsy();
+    // codeSentTo allows 1 s of clock skew: do not pick up the expired code.
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    otp = await requestOtp();
+  }
   expect((await verify(wrongCode(otp))).ok(), 'wrong OTP').toBeFalsy();
   const verified = await verify(otp);
   expect(verified.status(), await verified.text()).toBe(200);

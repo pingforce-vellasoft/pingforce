@@ -34,6 +34,9 @@ export class AuthService {
     localStorage.getItem(this.IMPERSONATED_TENANT_KEY),
   );
 
+  /** The server ended the session; the login page says so. */
+  readonly sessionEnded = signal(false);
+
   setImpersonatedTenant(tenantId: string | null) {
     if (tenantId) {
       localStorage.setItem(this.IMPERSONATED_TENANT_KEY, tenantId);
@@ -49,6 +52,7 @@ export class AuthService {
         if (response && response.accessToken) {
           this.setTokens(response.accessToken, response.refreshToken);
           this.isAuthenticated.set(true);
+          this.sessionEnded.set(false);
           // Drop any profile cached against the previous session before
           // re-fetching for the account that just signed in.
           this.profileFetch$ = null;
@@ -61,7 +65,7 @@ export class AuthService {
   refreshToken(): Observable<any> {
     const rToken = localStorage.getItem(this.REFRESH_TOKEN_KEY);
     if (!rToken) {
-      this.logout();
+      this.leaveToLogin();
       return of(null);
     }
 
@@ -74,13 +78,19 @@ export class AuthService {
           }
         }),
         catchError((err) => {
-          this.logout();
+          this.sessionEnded.set(true);
+          this.leaveToLogin();
           throw err;
         }),
       );
   }
 
   logout() {
+    this.sessionEnded.set(false);
+    this.leaveToLogin();
+  }
+
+  private leaveToLogin() {
     this.clearSession();
     this.router.navigate(['/login']);
   }
