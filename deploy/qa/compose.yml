@@ -74,6 +74,8 @@ services:
       # The QA operations case points a tenant at Mailpit, a private host.
       TENANT_SMTP_ALLOWED_HOSTS: mailpit
       ALLOW_TEST_RESET_ENDPOINT: 'false'
+      BULL_BOARD_USER: qa-ops
+      BULL_BOARD_PASS: ${QA_TEST_PASSWORD:?Set QA_TEST_PASSWORD}
     command:
       [
         'sh',

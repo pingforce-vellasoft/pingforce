@@ -43,7 +43,7 @@ work from a web admin portal; the tenant's end-customers use a customer portal
 | Mobile app | Flutter (Android/iOS) | Employees / field staff, managers | Play Store / APK (CI artifact) |
 | Backend API + Swagger | NestJS on OCI | All clients | https://api.pingforce.in (Swagger: `/api/docs`) |
 | Customer portal | API shipped; web/app UI planned | Tenant's end-customers | via `https://api.pingforce.in/api/v1/portal/*` |
-| Dashboards (internal) | Grafana / Bull Board | Platform operators | https://grafana.pingforce.in · `api.pingforce.in/queues` |
+| Dashboards (internal) | Grafana / Bull Board | Platform operators | https://grafana.pingforce.in · `api.pingforce.in/api/queues` |
 
 ---
 

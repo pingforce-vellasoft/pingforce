@@ -187,7 +187,8 @@ docker compose logs -f api | head -50
 ```bash
 curl -f https://api.pingforce.in/api/v1/health          # {"status":"ok",...}
 curl -f https://admin-api.pingforce.in/api/v1/health
-curl -f https://api.pingforce.in/api/v1/metrics | head  # prometheus text
+# metrics are internal only: the public URL answers 404, Prometheus still scrapes
+curl -s -o /dev/null -w '%{http_code}\n' https://api.pingforce.in/api/v1/metrics  # 404
 ```
 
 Caddy fetches TLS certificates automatically on first request — DNS (Step 1)
@@ -242,7 +243,7 @@ from `.env`.
 - Build dashboards later; import community dashboard ID `11159` (Node.js) as a
   starting point.
 
-Bull Board: `https://api.pingforce.in/queues` → basic auth with
+Bull Board: `https://api.pingforce.in/api/queues` → basic auth with
 `BULL_BOARD_USER`/`BULL_BOARD_PASS`. Shows all 5 queues; failed jobs = your
 dead-letter list, retryable from the UI.
 

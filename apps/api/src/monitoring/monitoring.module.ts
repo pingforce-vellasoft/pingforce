@@ -12,13 +12,15 @@ import {
   HttpMetricsInterceptor,
   HTTP_REQUEST_DURATION,
 } from './http-metrics.interceptor';
+import { queueDashboardAuth } from './monitoring-access';
 
 /**
  * Observability (Master Plan Phase 3):
  * - Prometheus metrics at GET /api/v1/metrics (default Node metrics +
- *   HTTP duration histogram) — scraped by the prometheus container
- * - Bull Board queue dashboard at /queues — protect at the reverse proxy
- *   or via BULL_BOARD_USER/BULL_BOARD_PASS basic auth in main.ts
+ *   HTTP duration histogram) — scraped by the prometheus container; main.ts
+ *   hides it from requests that come through the proxy
+ * - Bull Board queue dashboard at /api/queues, behind the
+ *   BULL_BOARD_USER/BULL_BOARD_PASS login
  */
 @Module({
   imports: [
@@ -28,6 +30,7 @@ import {
     BullBoardModule.forRoot({
       route: '/queues',
       adapter: ExpressAdapter,
+      middleware: queueDashboardAuth,
     }),
     BullModule.registerQueue(
       { name: 'notifications-email' },
