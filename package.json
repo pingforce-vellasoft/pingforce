@@ -161,7 +161,7 @@
       "decode-uri-component": "0.5.1"
     },
     "prisma": {
-      "mysql2": "^3.24.0"
+      "mysql2": "^3.25.0"
     }
   }
 }
