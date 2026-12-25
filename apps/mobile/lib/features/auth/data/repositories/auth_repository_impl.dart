@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/token_interceptor.dart';
@@ -189,8 +190,11 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       return const Right(null);
     } catch (e) {
-      return const Left(
-        ServerFailure('Invalid or expired code, or the password is too weak.'),
+      return Left(
+        _passwordFailure(
+          e,
+          unauthorized: 'Incorrect or expired code. Please try again.',
+        ),
       );
     }
   }
@@ -209,11 +213,40 @@ class AuthRepositoryImpl implements AuthRepository {
       await secureStorage.delete(key: 'user_cache');
       return const Right(null);
     } catch (e) {
-      return const Left(
-        ServerFailure(
-          'Could not change the password. Check your current password.',
+      return Left(
+        _passwordFailure(
+          e,
+          unauthorized: 'Your current password is not correct.',
         ),
       );
     }
+  }
+
+  /// Says why a password change or reset failed, so the user can fix it.
+  Failure _passwordFailure(Object error, {required String unauthorized}) {
+    if (error is DioException) {
+      final response = error.response;
+      if (response == null) {
+        return const NetworkFailure(
+          'No connection. Check your internet and try again.',
+        );
+      }
+      if (response.statusCode == 401) return CredentialFailure(unauthorized);
+      if (response.statusCode == 429) {
+        return const ServerFailure(
+          'Too many attempts. Wait a minute and try again.',
+        );
+      }
+      final data = response.data;
+      final raw = data is Map ? data['message'] : null;
+      final message = raw is List && raw.isNotEmpty ? raw.first : raw;
+      if (response.statusCode == 400 && message is String) {
+        return PasswordRefusedFailure(
+          message.replaceFirst(RegExp(r'^PWD-\d+:\s*'), ''),
+          reused: message.startsWith('PWD-002'),
+        );
+      }
+    }
+    return const ServerFailure('Something went wrong. Please try again.');
   }
 }

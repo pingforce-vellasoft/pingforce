@@ -14,6 +14,23 @@ class ServerFailure extends Failure {
   const ServerFailure(super.message);
 }
 
+/// The server did not accept the current password or the emailed code.
+class CredentialFailure extends Failure {
+  const CredentialFailure(super.message);
+}
+
+/// The server refused the new password. [message] names the broken rule.
+class PasswordRefusedFailure extends Failure {
+  const PasswordRefusedFailure(super.message, {this.reused = false});
+
+  /// Used before (PWD-002). In a reset this is checked after the emailed code,
+  /// so the code is spent and a new one is needed.
+  final bool reused;
+
+  @override
+  List<Object> get props => [message, reused];
+}
+
 class CacheFailure extends Failure {
   const CacheFailure(super.message);
 }

@@ -192,9 +192,28 @@ class ForgotPasswordState with _$ForgotPasswordState {
   bool get canVerifyOtp => otp.length == 6;
   bool get passwordsMatch => newPassword == confirmPassword;
   bool get canSubmitNewPassword =>
-      newPassword.length >= 8 &&
-      passwordsMatch &&
-      passwordStrength != PasswordStrength.weak;
+      newPassword.isNotEmpty && passwordsMatch;
+}
+
+// ── Password rules ─────────────────────────────────────────────────────────
+
+const passwordRulesHint =
+    'Use at least 12 characters with an uppercase letter, a lowercase letter, '
+    'a number and a special character.';
+
+/// The first rule [password] breaks, or null. Same rules as the API
+/// (password-policy.decorator.ts); the API also refuses recent passwords and
+/// ones containing the user's email.
+String? passwordRuleError(String password) {
+  if (password.length < 12) return 'Use at least 12 characters';
+  if (password.length > 128) return 'Use at most 128 characters';
+  if (!RegExp('[A-Z]').hasMatch(password)) return 'Add an uppercase letter';
+  if (!RegExp('[a-z]').hasMatch(password)) return 'Add a lowercase letter';
+  if (!RegExp('[0-9]').hasMatch(password)) return 'Add a number';
+  if (!RegExp('[^A-Za-z0-9]').hasMatch(password)) {
+    return 'Add a special character';
+  }
+  return null;
 }
 
 // ── Password strength calculator ───────────────────────────────────────────

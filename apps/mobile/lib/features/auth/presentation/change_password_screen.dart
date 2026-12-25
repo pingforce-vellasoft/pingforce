@@ -1,27 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_session.dart';
+import '../../../core/sync/sync_provider.dart';
 import '../../../injection_container.dart';
 import '../domain/repositories/auth_repository.dart';
 import 'auth_notifier.dart';
+import 'auth_state.dart';
 
-/// Forced password-change screen shown to accounts provisioned with an
-/// admin-chosen temporary password (e.g. the tenant admin from the welcome
-/// email). The router gates the rest of the app behind this until the change
-/// succeeds. On success the server revokes the session, so the user is routed
-/// back to login for a fresh sign-in.
-class ForceChangePasswordScreen extends ConsumerStatefulWidget {
-  const ForceChangePasswordScreen({super.key});
+/// Changes the signed-in user's password: from Profile, or [forced] for an
+/// account provisioned with a temporary password, where the router gates the
+/// rest of the app behind this until the change succeeds. On success the
+/// server revokes every session, so the user is routed back to login for a
+/// fresh sign-in.
+class ChangePasswordScreen extends ConsumerStatefulWidget {
+  const ChangePasswordScreen({super.key, this.forced = false});
+
+  final bool forced;
 
   @override
-  ConsumerState<ForceChangePasswordScreen> createState() =>
-      _ForceChangePasswordScreenState();
+  ConsumerState<ChangePasswordScreen> createState() =>
+      _ChangePasswordScreenState();
 }
 
-class _ForceChangePasswordScreenState
-    extends ConsumerState<ForceChangePasswordScreen> {
+class _ChangePasswordScreenState
+    extends ConsumerState<ChangePasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _currentCtrl = TextEditingController();
   final _newCtrl = TextEditingController();
@@ -43,6 +48,16 @@ class _ForceChangePasswordScreenState
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
+    // Signing out drops queued offline work (it would upload as the next
+    // user), so let it finish first.
+    if (!widget.forced && ref.read(syncProvider).queue.isNotEmpty) {
+      setState(() {
+        _error = 'Some offline work has not uploaded yet. Let it sync, then '
+            'change your password.';
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _error = null;
@@ -55,24 +70,29 @@ class _ForceChangePasswordScreenState
 
     if (!mounted) return;
 
-    result.fold(
-      (failure) {
+    await result.fold(
+      (failure) async {
         setState(() {
           _isLoading = false;
           _error = failure.message;
         });
       },
-      (_) {
-        // Local token already cleared by the repo; clear session flags and
+      (_) async {
+        // The server ended every session: clear this one from the device and
         // send the user back to a clean login.
-        AuthSession.instance.mustChangePassword = false;
-        AuthSession.instance.isAuthenticated = false;
+        await AuthSession.instance.signOut(sl<FlutterSecureStorage>());
+        if (!mounted) return;
         // The login notifier is keep-alive, so it still holds
         // isAuthenticated: true from the sign-in that landed here, which would
         // make the next sign-in a true => true no-op. Clear just that flag —
         // invalidating the provider would also wipe the workspace code the user
         // typed, which the login screen's text controllers would keep showing.
         ref.read(loginProvider.notifier).clearAuthenticatedFlag();
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text('Password changed. Sign in with the new one.'),
+          ),
+        );
         context.go('/auth/login');
       },
     );
@@ -82,7 +102,9 @@ class _ForceChangePasswordScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Set a new password')),
+      appBar: AppBar(title: Text(
+          widget.forced ? 'Set a new password' : 'Change password',
+        )),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -95,7 +117,9 @@ class _ForceChangePasswordScreenState
                     size: 56, color: theme.colorScheme.primary),
                 const SizedBox(height: 16),
                 Text(
-                  'Your temporary password must be changed before you continue.',
+                  widget.forced
+                      ? 'Your temporary password must be changed before you continue.'
+                      : 'You will be signed out on all devices and need to sign in again.',
                   style: theme.textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -104,7 +128,9 @@ class _ForceChangePasswordScreenState
                   controller: _currentCtrl,
                   obscureText: _obscureCurrent,
                   decoration: InputDecoration(
-                    labelText: 'Current (temporary) password',
+                    labelText: widget.forced
+                        ? 'Current (temporary) password'
+                        : 'Current password',
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(_obscureCurrent
@@ -123,6 +149,8 @@ class _ForceChangePasswordScreenState
                   obscureText: _obscureNew,
                   decoration: InputDecoration(
                     labelText: 'New password',
+                    helperText: passwordRulesHint,
+                    helperMaxLines: 3,
                     prefixIcon: const Icon(Icons.lock_open),
                     suffixIcon: IconButton(
                       icon: Icon(_obscureNew
@@ -132,12 +160,7 @@ class _ForceChangePasswordScreenState
                           setState(() => _obscureNew = !_obscureNew),
                     ),
                   ),
-                  validator: (v) {
-                    if (v == null || v.length < 8) {
-                      return 'At least 8 characters';
-                    }
-                    return null;
-                  },
+                  validator: (v) => passwordRuleError(v ?? ''),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
