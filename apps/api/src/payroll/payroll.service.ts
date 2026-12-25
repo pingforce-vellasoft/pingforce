@@ -4,12 +4,16 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { IPrismaService } from '@pingforce-monorepo/shared';
 import { Queue } from 'bull';
 import { InjectQueue } from '@nestjs/bull';
 import { CreateSalaryStructureDto } from './dto/create-salary-structure.dto';
 import { CreatePayrollCycleDto } from './dto/create-payroll-cycle.dto';
+import { settlesWithin } from '../common/utils/settles-within';
+
+const QUEUE_WAIT_MS = 5000;
 
 @Injectable()
 export class PayrollService {
@@ -89,11 +93,17 @@ export class PayrollService {
     payrollCycleId: string,
   ) {
     // Enqueue job for background processing
-    const job = await this.payrollQueue.add('generate-payslip', {
+    const added = this.payrollQueue.add('generate-payslip', {
       tenantId,
       employeeId,
       payrollCycleId,
     });
+    if (!(await settlesWithin(added, QUEUE_WAIT_MS))) {
+      throw new ServiceUnavailableException(
+        'Payslip generation is delayed. Check the payroll cycle before trying again.',
+      );
+    }
+    const job = await added;
 
     this.logger.log(
       `Enqueued payroll generation job ${job.id} for employee ${employeeId}`,

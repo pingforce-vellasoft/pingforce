@@ -5,7 +5,10 @@ import { Queue } from 'bull';
 import { IPrismaService } from '@pingforce-monorepo/shared';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import { settlesWithin } from '../common/utils/settles-within';
 import { TenantEmailConfigService } from './tenant-email-config.service';
+
+const QUEUE_WAIT_MS = 2000;
 
 @Injectable()
 export class NotificationsService {
@@ -167,17 +170,30 @@ export class NotificationsService {
     }
 
     // Durable dispatch via queue: retries with exponential backoff (Email.md §4)
-    await this.emailQueue.add(
-      'send-email',
-      {
-        notificationLogId: log.id,
-        tenantId,
-        to: recipient.email,
-        subject: compiledSubject,
-        body: compiledBody,
-      },
-      NotificationsService.jobOpts,
-    );
+    await this.enqueue(this.emailQueue, 'send-email', {
+      notificationLogId: log.id,
+      tenantId,
+      to: recipient.email,
+      subject: compiledSubject,
+      body: compiledBody,
+    });
+  }
+
+  /**
+   * While Redis is down `add` waits for it to come back. Do not hold the
+   * user's request that long; the job is still added once Redis returns.
+   */
+  private async enqueue(
+    queue: Queue,
+    name: string,
+    data: { notificationLogId: string } & Record<string, unknown>,
+  ): Promise<void> {
+    const added = queue.add(name, data, NotificationsService.jobOpts);
+    if (!(await settlesWithin(added, QUEUE_WAIT_MS))) {
+      this.logger.warn(
+        `Queue is not responding; ${name} for notification ${data.notificationLogId} is waiting for it`,
+      );
+    }
   }
 
   // Failed jobs stay on the queue (bounded) as the dead-letter set — visible
@@ -241,16 +257,12 @@ export class NotificationsService {
       return;
     }
 
-    await this.whatsappQueue.add(
-      'send-whatsapp',
-      {
-        notificationLogId: log.id,
-        tenantId,
-        to: recipient.phone,
-        body: compiledBody,
-      },
-      NotificationsService.jobOpts,
-    );
+    await this.enqueue(this.whatsappQueue, 'send-whatsapp', {
+      notificationLogId: log.id,
+      tenantId,
+      to: recipient.phone,
+      body: compiledBody,
+    });
   }
 
   /**
@@ -290,16 +302,12 @@ export class NotificationsService {
       },
     });
 
-    await this.pushQueue.add(
-      'send-push',
-      {
-        notificationLogId: log.id,
-        tenantId,
-        userId: recipientId,
-        title: compiledTitle,
-        body: compiledBody,
-      },
-      NotificationsService.jobOpts,
-    );
+    await this.enqueue(this.pushQueue, 'send-push', {
+      notificationLogId: log.id,
+      tenantId,
+      userId: recipientId,
+      title: compiledTitle,
+      body: compiledBody,
+    });
   }
 }
