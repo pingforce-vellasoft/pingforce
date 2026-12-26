@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import type { APIRequestContext, APIResponse } from '@playwright/test';
-import { test, expect, bearer, login, type Session } from './fixtures';
+import {
+  clientAddress,
+  test,
+  expect,
+  bearer,
+  login,
+  type Session,
+} from './fixtures';
 import { LEAVE_DAYS } from './leave-days';
 
 /**
@@ -47,9 +54,10 @@ let employee: Session;
 
 test.beforeAll(async ({ playwright, baseURL }) => {
   test.setTimeout(180_000);
-  // The login-heavy project ran just before: wait for its rate-limit window.
-  await new Promise((resolve) => setTimeout(resolve, 61_000));
-  const request = await playwright.request.newContext({ baseURL });
+  const request = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: clientAddress('outage'),
+  });
   admin = await login(request, 'admin');
   employee = await login(request, 'employee');
   await request.dispose();

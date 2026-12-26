@@ -16,17 +16,16 @@ import { randomUUID } from 'node:crypto';
 /**
  * Login-heavy Phase 2 auth cases (test plan P2-AUTH-xx).
  *
- * /auth/login allows 10 requests per minute per client IP, and the whole run
- * comes from one IP. This project runs after the others and starts each group
- * with a fresh rate-limit window, so each group may log in at most 10 times.
+ * /auth/login allows 10 requests per minute per client address. Every test has
+ * an address of its own (fixtures.ts), so each may log in at most 10 times.
  * Each group uses its own seeded account, so locking or force-logging-out it
  * never disturbs the shared sessions the other tests use.
  */
 test.describe.configure({ mode: 'serial' });
 
-const WINDOW_MS = 61_000;
-const freshLoginWindow = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, WINDOW_MS));
+/** QA locks an account for 1 minute (deploy/qa/compose.yml). */
+const LOCK_MS = 61_000;
+let lockout2LockedAt = 0;
 
 const attempt = (request: APIRequestContext, role: string, password?: string) =>
   request.post('/api/v1/auth/login', {
@@ -55,14 +54,52 @@ async function expectSignedOut(
   expect((await refresh(request, session)).status()).toBe(401);
 }
 
+/**
+ * P2-AUTH-12 part 1: lock lockout2. Runs first, so the 1-minute lock runs out
+ * while the other cases run; part 2 waits for whatever is left. 8 logins.
+ */
+test('P2-AUTH-12 lock a dedicated account (expiry checked next)', async ({
+  request,
+}) => {
+  test.setTimeout(150_000);
+  for (let i = 1; i <= 5; i++)
+    expect(
+      (await attempt(request, 'lockout2', `wrong-${i}-${Date.now()}`)).status(),
+    ).toBe(401);
+  const locked = await attempt(request, 'lockout2');
+  expect(locked.status(), await locked.text()).toBe(403);
+  lockout2LockedAt = Date.now();
+
+  // Enumeration: an unknown workspace code reads exactly like a wrong
+  // password, so codes cannot be probed.
+  const unknown = await request.post('/api/v1/auth/login', {
+    data: {
+      ...credentials('employee'),
+      tenantCode: `NOPE${Date.now()}`,
+      password: 'wrong-password',
+    },
+  });
+  // Compared with an unknown user in the real workspace, so no seeded
+  // account picks up a failed attempt.
+  const wrong = await request.post('/api/v1/auth/login', {
+    data: {
+      ...credentials('employee'),
+      email: `nobody-${Date.now()}@qa.pingforce.test`,
+      password: 'wrong-password',
+    },
+  });
+  expect(unknown.status(), await unknown.text()).toBe(401);
+  expect(wrong.status()).toBe(401);
+  expect((await unknown.json()).message).toBe((await wrong.json()).message);
+});
+
 test('P2-AUTH-10/11/13 lockout after 5 failures, locked means locked, admin unlock', async ({
   page,
   request,
   accounts,
 }) => {
   test.setTimeout(150_000);
-  await freshLoginWindow();
-  // 8 logins in this window.
+  // 8 logins.
   const first = await login(request, 'lockout');
   const userId = (await (await me(request, first)).json()).userId as string;
 
@@ -114,8 +151,7 @@ test('P2-AUTH-07/16/06 session revoke, admin force logout, logout everywhere', a
   accounts,
 }, testInfo) => {
   test.setTimeout(150_000);
-  await freshLoginWindow();
-  // 4 logins in this window.
+  // 4 logins.
   const phone = await login(request, 'sessions');
   const laptop = await login(request, 'sessions');
   const userId = (await (await me(request, phone)).json()).userId as string;
@@ -174,14 +210,13 @@ test('P2-AUTH-07/16/06 session revoke, admin force logout, logout everywhere', a
 /**
  * Refresh-token replay ends every session, tampered tokens are refused, the
  * profile carries no secrets, weak passwords name the broken rule, and Google
- * sign-in stays closed. Fresh rate-limit window; 4 logins.
+ * sign-in stays closed. 4 logins.
  */
 test('P2-AUTH-04 + AUTH-006 + N-AUTH-06/07/09/10 replay, tampering, profile, password rules', async ({
   request,
   accounts,
 }) => {
   test.setTimeout(150_000);
-  await freshLoginWindow();
 
   // P2-AUTH-04 / AUTH-006: a used refresh token presented again is treated as
   // stolen: refused, and every session of that user ends.
@@ -275,7 +310,7 @@ test('P2-AUTH-04 + AUTH-006 + N-AUTH-06/07/09/10 replay, tampering, profile, pas
 
 /**
  * P3-DEV-01 to 06: one handset per employee, changes only through an
- * approved request. Runs in the sessions window (1 more login, 5 in total).
+ * approved request. 1 login.
  * Uses the dedicated QA-DEVICES employee; the tenant allows 2 change
  * requests per 90 days, so the flow spends exactly 2 and checks the third.
  */
@@ -408,7 +443,7 @@ const punched: {
 
 /**
  * P3-ATT signed punches with a real Ed25519 handset key (ATT-001/002/003,
- * P3-GEO-03/04). One more login in the sessions window (6 in total), on the
+ * P3-GEO-03/04). One login, on the
  * dedicated QA-PUNCH employee.
  */
 test('ATT-001..003 signed punch: geofence, freshness, tamper, replay, in/out', async ({
@@ -529,8 +564,8 @@ test('ATT-001..003 signed punch: geofence, freshness, tamper, replay, in/out', a
 
 /**
  * P3-ATT-15..18, 20: history, corrections, manual check-out and timeline on
- * the session the signed-punch case just closed. One more login (QA-PUNCH-2,
- * 7 in the window), because the 15-minute debounce stops QA-PUNCH opening a
+ * the session the signed-punch case just closed. One login (QA-PUNCH-2),
+ * because the 15-minute debounce stops QA-PUNCH opening a
  * second session for the manual check-out.
  */
 test('P3-ATT-15..18/20 history, corrections, manual check-out, timeline', async ({
@@ -712,14 +747,13 @@ const strongPassword = () =>
  * P2-AUTH-20/21/15 and P2-EMP-01 on a login the admin provisions here:
  * temporary password forced to change (server side), change password, reuse
  * refused, sign-in right after the change, and deactivation ending the login.
- * Fresh rate-limit window; 4 logins.
+ * 4 logins.
  */
 test('P2-AUTH-20/21/15 + P2-EMP-01 temporary password, change, reuse, deactivate', async ({
   request,
   accounts,
 }) => {
   test.setTimeout(150_000);
-  await freshLoginWindow();
   const admin = bearer(accounts.admin);
   const roles = (await (
     await request.get('/api/v1/rbac/roles', { headers: admin })
@@ -846,13 +880,12 @@ test('P2-AUTH-20/21/15 + P2-EMP-01 temporary password, change, reuse, deactivate
 
 /**
  * P2-AUTH-14: a successful sign-in resets the failed-attempt counter
- * (4 wrong, 1 right, 4 wrong, 1 right = 10 logins, a window of its own).
+ * (4 wrong, 1 right, 4 wrong, 1 right = 10 logins).
  */
 test('P2-AUTH-14 success resets the failed-attempt counter', async ({
   request,
 }) => {
   test.setTimeout(150_000);
-  await freshLoginWindow();
   const wrongFour = async (round: number) => {
     for (let i = 1; i <= 4; i++) {
       const wrong = await attempt(
@@ -874,15 +907,14 @@ test('P2-AUTH-14 success resets the failed-attempt counter', async ({
 
 /**
  * Email-code flows read from the QA mailbox (mailbox.ts): P2-AUTH-17 reset,
- * P2-AUTH-18 OTP, P2-AUTH-19 + P2-TEN-01..04 self-signup. Fresh rate-limit
- * window; 3 logins.
+ * P2-AUTH-18 OTP, P2-AUTH-19 + P2-TEN-01..04 self-signup.
+ * 3 logins.
  */
 test('P2-AUTH-17/18/19 + P2-TEN-01..04 reset, OTP, self-signup by email code', async ({
   request,
   accounts,
 }) => {
   test.setTimeout(170_000);
-  await freshLoginWindow();
   const wrongCode = (code: string) => (code === '000000' ? '111111' : '000000');
 
   // P2-AUTH-17: reset by emailed code; the code works once; old password dies.
@@ -958,6 +990,9 @@ test('P2-AUTH-17/18/19 + P2-TEN-01..04 reset, OTP, self-signup by email code', a
     expect(otpAsked.status(), await otpAsked.text()).toBe(200);
     return codeSentTo(request, credentials('employee').email, sinceOtp);
   };
+  // The email provider case asked for a code too; a second one within a
+  // minute is refused while the first is still valid.
+  if (canEditDatabase) expireCodes(credentials('employee').email);
   let otp = await requestOtp();
   const verify = (code: string) =>
     request.post('/api/v1/auth/otp/verify', {
@@ -1095,56 +1130,17 @@ test('P2-AUTH-17/18/19 + P2-TEN-01..04 reset, OTP, self-signup by email code', a
 });
 
 /**
- * P2-AUTH-12 part 1: lock lockout2 (QA lockout is 1 minute, see
- * deploy/qa/compose.yml). The next case starts with a fresh-window wait,
- * which also outlasts the lock. 8 logins.
- */
-test('P2-AUTH-12 lock a dedicated account (expiry checked next)', async ({
-  request,
-}) => {
-  test.setTimeout(150_000);
-  await freshLoginWindow();
-  for (let i = 1; i <= 5; i++)
-    expect(
-      (await attempt(request, 'lockout2', `wrong-${i}-${Date.now()}`)).status(),
-    ).toBe(401);
-  const locked = await attempt(request, 'lockout2');
-  expect(locked.status(), await locked.text()).toBe(403);
-
-  // Enumeration: an unknown workspace code reads exactly like a wrong
-  // password, so codes cannot be probed.
-  const unknown = await request.post('/api/v1/auth/login', {
-    data: {
-      ...credentials('employee'),
-      tenantCode: `NOPE${Date.now()}`,
-      password: 'wrong-password',
-    },
-  });
-  // Compared with an unknown user in the real workspace, so no seeded
-  // account picks up a failed attempt.
-  const wrong = await request.post('/api/v1/auth/login', {
-    data: {
-      ...credentials('employee'),
-      email: `nobody-${Date.now()}@qa.pingforce.test`,
-      password: 'wrong-password',
-    },
-  });
-  expect(unknown.status(), await unknown.text()).toBe(401);
-  expect(wrong.status()).toBe(401);
-  expect((await unknown.json()).message).toBe((await wrong.json()).message);
-});
-
-/**
  * P2-AUTH-12 part 2 + P2-WF-01/02: the lock has expired; a leave workflow
  * routes to its named approver only, and a delegate can act for them.
- * Fresh window; 2 logins.
+ * 2 logins.
  */
 test('P2-AUTH-12 + P2-WF-01/02 lock expires; approval routing and delegation', async ({
   request,
   accounts,
 }) => {
   test.setTimeout(170_000);
-  await freshLoginWindow();
+  const left = lockout2LockedAt + LOCK_MS - Date.now();
+  if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
   // The 1-minute lock has passed: the right password works again.
   const expired = await attempt(request, 'lockout2');
   expect(expired.status(), await expired.text()).toBe(200);
@@ -1261,7 +1257,7 @@ test('P2-AUTH-12 + P2-WF-01/02 lock expires; approval routing and delegation', a
 
 /**
  * P2-RBAC-04 + P4-LD-01/02/11: TEAM scope follows the reporting line, and an
- * OWN-scope lead user sees what they created. Fresh window; 2 logins
+ * OWN-scope lead user sees what they created. 2 logins
  * (manager@ with QA_TEAM_MANAGER, leadrep@ with QA_LEADS_OWN; seeded).
  */
 test('P2-RBAC-04 + P4-LD-01/02/11 team scope and own-lead scope', async ({
@@ -1269,7 +1265,6 @@ test('P2-RBAC-04 + P4-LD-01/02/11 team scope and own-lead scope', async ({
   accounts,
 }) => {
   test.setTimeout(170_000);
-  await freshLoginWindow();
   const admin = bearer(accounts.admin);
   const manager = bearer(await login(request, 'manager'));
   const leadrep = bearer(await login(request, 'leadrep'));
@@ -1368,14 +1363,13 @@ test('P2-RBAC-04 + P4-LD-01/02/11 team scope and own-lead scope', async ({
 /**
  * P3-ATT-13: a session still open after midnight is auto-checked-out at
  * 23:59:59 of its punch-in day. Runs the job "as of" tomorrow 00:05 UTC via
- * the QA-only trigger. Fresh window; 1 login (QA-PUNCH-3).
+ * the QA-only trigger. 1 login (QA-PUNCH-3).
  */
 test('P3-ATT-13 auto check-out closes a session left open past midnight', async ({
   request,
   accounts,
 }) => {
   test.setTimeout(170_000);
-  await freshLoginWindow();
   const admin = bearer(accounts.admin);
   const worker = bearer(await login(request, 'punch3'));
   const handset = newHandset();
@@ -1451,16 +1445,15 @@ test('P3-ATT-13 auto check-out closes a session left open past midnight', async 
 /**
  * P2-TNT-01/02 Super Admin manages tenants: lists them (tenant admins
  * cannot), edits are whitelisted, suspending QA_BETA locks its users out
- * and reactivating restores them. Then P1-API-10 spends the rest of the
- * window to show the login limit trips while other routes keep working.
- * Fresh rate-limit window. Runs last: it suspends QA_BETA for a moment.
+ * and reactivating restores them. Then P1-API-10 spends the rest of
+ * its logins to show the login limit trips while other routes keep working.
+ * Runs last: it suspends QA_BETA for a moment.
  */
 test('P2-TNT-01/02 + P1-API-10 Super Admin tenant control, then the login limit', async ({
   request,
   accounts,
 }) => {
   test.setTimeout(170_000);
-  await freshLoginWindow();
   const superLogin = await request.post('/api/v1/auth/login', {
     data: {
       email: 'super@qa.pingforce.test',

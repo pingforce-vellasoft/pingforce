@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, expect, APIRequestContext } from '@playwright/test';
@@ -41,9 +42,22 @@ export const bearer = (session: Session) => ({
   Authorization: `Bearer ${session.accessToken}`,
 });
 
+/**
+ * A client address of its own for each test. The API limits logins to 10 a
+ * minute per address; sharing one made tests wait a minute for each other.
+ * Only the QA proxy (deploy/qa/Caddyfile) turns this header into an address.
+ */
+export const clientAddress = (key: string): Record<string, string> => {
+  const [a, b, c] = createHash('sha256').update(key).digest();
+  return { 'X-QA-Client': `10.${a}.${b}.${c}` };
+};
+
 // Shared sessions come from global-setup.ts (one login per account per run),
 // so a worker restart after a failed test costs no extra logins.
 export const test = base.extend<object, { accounts: Record<string, Session> }>({
+  extraHTTPHeaders: async ({}, use, testInfo) => {
+    await use(clientAddress(testInfo.testId));
+  },
   accounts: [
     async ({}, use) => {
       const accounts = JSON.parse(

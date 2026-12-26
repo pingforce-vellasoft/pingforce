@@ -1,6 +1,12 @@
 :80 {
   header X-PingForce-Environment qa
+  # QA only: each test sends its own client address, so tests do not use up
+  # each other's per-address login limit (qa/tests/fixtures.ts).
   handle /api/* {
+    @test-client header X-QA-Client *
+    reverse_proxy @test-client api:3000 {
+      header_up X-Forwarded-For {header.X-QA-Client}
+    }
     reverse_proxy api:3000
   }
   # QA only: the synthetic mailbox's API, so tests can read the codes the
