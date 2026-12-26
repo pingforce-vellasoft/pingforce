@@ -131,8 +131,7 @@ class _HistoryTile extends StatelessWidget {
     final subtitleParts = <String>[
       if (entry.authMethod != null && entry.authMethod!.isNotEmpty)
         entry.authMethod!,
-      if (entry.ipAddress != null && entry.ipAddress!.isNotEmpty)
-        entry.ipAddress!,
+      entry.deviceLabel,
     ];
 
     return ListTile(

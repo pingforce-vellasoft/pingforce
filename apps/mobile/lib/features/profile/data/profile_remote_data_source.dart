@@ -44,9 +44,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
         .map(
           (j) => ActiveSession(
             id: (j['id'] ?? '') as String,
-            deviceId: j['deviceId'] as String?,
             platform: j['platform'] as String?,
-            ip: j['ip'] as String?,
             userAgent: j['userAgent'] as String?,
             lastActivityAt: _parseDate(j['lastActivityAt']),
             createdAt: _parseDate(j['createdAt']),
@@ -73,8 +71,6 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
             id: (j['id'] ?? '') as String,
             authMethod: j['authMethod'] as String?,
             outcome: (j['outcome'] ?? '') as String? ?? '',
-            deviceId: j['deviceId'] as String?,
-            ipAddress: j['ipAddress'] as String?,
             userAgent: j['userAgent'] as String?,
             createdAt: _parseDate(j['createdAt']),
             logoutAt: _parseDate(j['logoutAt']),
@@ -105,7 +101,7 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   }
 
   DateTime? _parseDate(dynamic v) {
-    if (v is String && v.isNotEmpty) return DateTime.tryParse(v);
+    if (v is String && v.isNotEmpty) return DateTime.tryParse(v)?.toLocal();
     return null;
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../injection_container.dart';
 import '../data/profile_remote_data_source.dart';
@@ -15,6 +16,7 @@ class _SessionsState {
     this.sessions = const [],
     this.errorMessage,
     this.revokingId,
+    this.currentId,
   });
 
   final bool isLoading;
@@ -22,17 +24,22 @@ class _SessionsState {
   final String? errorMessage;
   final String? revokingId;
 
+  /// The session this phone is signed in with.
+  final String? currentId;
+
   _SessionsState copyWith({
     bool? isLoading,
     List<ActiveSession>? sessions,
     String? errorMessage,
     String? revokingId,
+    String? currentId,
   }) {
     return _SessionsState(
       isLoading: isLoading ?? this.isLoading,
       sessions: sessions ?? this.sessions,
       errorMessage: errorMessage,
       revokingId: revokingId,
+      currentId: currentId ?? this.currentId,
     );
   }
 }
@@ -48,7 +55,12 @@ class _SessionsNotifier extends Notifier<_SessionsState> {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final rows = await sl<ProfileRemoteDataSource>().fetchSessions();
-      state = state.copyWith(isLoading: false, sessions: rows);
+      final token = await sl<FlutterSecureStorage>().read(key: 'jwt_token');
+      state = state.copyWith(
+        isLoading: false,
+        sessions: rows,
+        currentId: sessionIdFromToken(token),
+      );
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
@@ -130,6 +142,7 @@ class _ActiveSessionsScreenState extends ConsumerState<ActiveSessionsScreen> {
         final s = state.sessions[i];
         return _SessionTile(
           session: s,
+          isCurrent: state.currentId == s.id,
           isRevoking: state.revokingId == s.id,
           onRevoke: () => _revoke(s),
         );
@@ -164,11 +177,13 @@ class _ActiveSessionsScreenState extends ConsumerState<ActiveSessionsScreen> {
 class _SessionTile extends StatelessWidget {
   const _SessionTile({
     required this.session,
+    required this.isCurrent,
     required this.isRevoking,
     required this.onRevoke,
   });
 
   final ActiveSession session;
+  final bool isCurrent;
   final bool isRevoking;
   final VoidCallback onRevoke;
 
@@ -189,9 +204,6 @@ class _SessionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final subtitleParts = <String>[
-      if (session.platform != null && session.platform!.isNotEmpty)
-        session.platform!,
-      if (session.ip != null && session.ip!.isNotEmpty) session.ip!,
       if (session.lastActivityAt != null)
         'Active ${_relative(session.lastActivityAt!)}',
     ];
@@ -206,9 +218,12 @@ class _SessionTile extends StatelessWidget {
         ),
         child: Icon(_platformIcon, color: cs.primary),
       ),
-      title: Text(session.deviceId ?? 'Unknown device'),
+      title: Text(session.deviceLabel),
       subtitle: Text(subtitleParts.join(' · ')),
-      trailing: isRevoking
+      // Leaving this device is Log out's job: it also clears the phone.
+      trailing: isCurrent
+          ? const Text('This device')
+          : isRevoking
           ? const SizedBox(
               width: 20,
               height: 20,
