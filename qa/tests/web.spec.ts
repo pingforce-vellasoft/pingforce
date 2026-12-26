@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect, bearer } from './fixtures';
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -19,8 +19,9 @@ test('WEB-AUTH-001 protected route redirects to login', async ({ page }) => {
   ).toBeDisabled();
 });
 
-test('WEB-AUTH-002 admin credential login reaches dashboard', async ({
+test('WEB-AUTH-002/N-AUTH-13 admin login reaches dashboard; Log out ends it', async ({
   page,
+  request,
 }) => {
   if (!process.env.QA_TEST_PASSWORD)
     throw new Error('QA_TEST_PASSWORD is required');
@@ -43,7 +44,29 @@ test('WEB-AUTH-002 admin credential login reaches dashboard', async ({
   const me = await profile;
   expect(me.status(), `/auth/me: ${await me.text()}`).toBe(200);
   await expect(page).toHaveURL(/\/dashboard/);
+  await logOut(page, request);
 });
+
+/**
+ * N-AUTH-13. Part of tests that sign in anyway: another sign-in would go over
+ * the limit of 10 a minute that all tests share.
+ */
+async function logOut(page: Page, request: APIRequestContext): Promise<void> {
+  const refreshToken = await page.evaluate(() =>
+    localStorage.getItem('pingforce_admin_refresh_token'),
+  );
+  expect(refreshToken).toBeTruthy();
+  const ended = page.waitForResponse((r) =>
+    r.url().endsWith('/api/v1/auth/logout-token'),
+  );
+  await page.getByRole('button', { name: 'Log out' }).click();
+  expect((await ended).status()).toBe(200);
+  await expect(page).toHaveURL(/\/login/);
+  const renewed = await request.post('/api/v1/auth/refresh', {
+    data: { refreshToken },
+  });
+  expect(renewed.status()).toBe(401);
+}
 
 async function signIn(
   page: Page,
@@ -88,8 +111,9 @@ test('N-AUTH-05 login form checks fields and hides why a sign-in failed', async 
   await expect(page.getByText(/google/i)).toHaveCount(0);
 });
 
-test('N-AUTH-04 Super Admin lands on Tenants without the workspace menus', async ({
+test('N-AUTH-04/N-AUTH-13 Super Admin lands on Tenants without the workspace menus; Log out ends it', async ({
   page,
+  request,
 }) => {
   await signIn(page, '', 'super@qa.pingforce.test');
   await expect(page).toHaveURL(/\/dashboard\/platform\/tenants/);
@@ -100,6 +124,7 @@ test('N-AUTH-04 Super Admin lands on Tenants without the workspace menus', async
   await expect(menu.getByText('Subscriptions', { exact: true })).toBeVisible();
   for (const item of ['Employees', 'Customers', 'Leave Approvals'])
     await expect(menu.getByText(item, { exact: true })).toHaveCount(0);
+  await logOut(page, request);
 });
 
 test('N-AUTH-08 a session ended elsewhere returns to login and says so', async ({
@@ -180,29 +205,3 @@ test('N-AUTH-12 reopening the portal after 30 minutes asks to sign in', async ({
     page.getByText('You were signed out after 30 minutes without activity'),
   ).toBeVisible();
 });
-
-for (const [who, workspace, email] of [
-  ['staff', 'QA_ALPHA', 'approver@qa.pingforce.test'],
-  ['Super Admin', '', 'super@qa.pingforce.test'],
-])
-  test(`N-AUTH-13 portal Log out ends the login on the server: ${who}`, async ({
-    page,
-    request,
-  }) => {
-    await signIn(page, workspace, email);
-    await expect(page).toHaveURL(/\/dashboard/);
-    const refreshToken = await page.evaluate(() =>
-      localStorage.getItem('pingforce_admin_refresh_token'),
-    );
-    expect(refreshToken).toBeTruthy();
-    const ended = page.waitForResponse((r) =>
-      r.url().endsWith('/api/v1/auth/logout-token'),
-    );
-    await page.getByRole('button', { name: 'Log out' }).click();
-    expect((await ended).status()).toBe(200);
-    await expect(page).toHaveURL(/\/login/);
-    const renewed = await request.post('/api/v1/auth/refresh', {
-      data: { refreshToken },
-    });
-    expect(renewed.status()).toBe(401);
-  });
