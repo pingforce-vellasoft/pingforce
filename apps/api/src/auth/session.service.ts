@@ -144,13 +144,30 @@ export class SessionService {
   ): Promise<void> {
     const session = await this.prisma.session.findFirst({
       where: { id: sessionId, tenantId, userId },
-      select: { id: true },
+      select: { id: true, platform: true, deviceId: true },
     });
     if (!session) {
       throw new NotFoundException('Session not found');
     }
 
     const now = new Date();
+    // The phone stops receiving this user's notifications, unless they have
+    // another login on it. Sessions from before phones were linked have no
+    // deviceId: then any other phone login keeps the addresses.
+    const phone = session.deviceId ? { deviceId: session.deviceId } : {};
+    const endsPush =
+      session.platform !== 'WEB' &&
+      (await this.prisma.session.count({
+        where: {
+          tenantId,
+          userId,
+          id: { not: sessionId },
+          platform: { not: 'WEB' },
+          revokedAt: null,
+          expiresAt: { gt: now },
+          ...phone,
+        },
+      })) === 0;
     await this.prisma.$transaction([
       this.prisma.session.update({
         where: { id: sessionId },
@@ -160,6 +177,9 @@ export class SessionService {
         where: { sessionId, revokedAt: null },
         data: { revokedAt: now, revokeReason: reason },
       }),
+      ...(endsPush
+        ? [this.prisma.deviceToken.deleteMany({ where: { userId, ...phone } })]
+        : []),
     ]);
 
     this.loginHistory.markLogout(sessionId);
@@ -192,6 +212,7 @@ export class SessionService {
         where: { tenantId, userId, revokedAt: null },
         data: { revokedAt: now, revokeReason: reason },
       }),
+      this.prisma.deviceToken.deleteMany({ where: { userId } }),
     ]);
 
     this.loginHistory.markLogoutAll(tenantId, userId);

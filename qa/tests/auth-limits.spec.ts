@@ -171,6 +171,13 @@ test('P2-AUTH-07/16/06 session revoke, admin force logout, logout everywhere', a
   );
   expect(revoke.status(), await revoke.text()).toBe(200);
   expect((await refresh(request, laptop)).status()).toBe(401);
+  // Its access token still runs, but must not sign the phone up for the
+  // user's notifications again.
+  const push = await request.post('/api/v1/notifications/device-tokens', {
+    headers: bearer(laptop),
+    data: { deviceId: 'qa-revoked', fcmToken: 'qa-revoked' },
+  });
+  expect(push.status(), await push.text()).toBe(401);
   // AUTH-009: a revoked session's access token lives until it expires
   // (15 min); SessionManagement.md §11 only requires refresh to stop.
   testInfo.annotations.push({

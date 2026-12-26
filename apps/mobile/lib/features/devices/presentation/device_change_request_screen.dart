@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/hardware/device_identity.dart';
 import '../../../core/hardware/device_signing_key.dart';
 import '../../../injection_container.dart';
+import '../data/device_error.dart';
 import '../data/devices_remote_data_source.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -102,7 +103,7 @@ class _DeviceChangeRequestScreenState
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _error = e.toString();
+        _error = DeviceError.of(e).message;
       });
     }
   }

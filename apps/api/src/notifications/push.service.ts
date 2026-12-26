@@ -1,6 +1,12 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { IPrismaService } from '@pingforce-monorepo/shared';
+import { DeviceToken } from '@prisma/client';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import {
   getMessaging,
@@ -8,11 +14,18 @@ import {
   SendResponse,
 } from 'firebase-admin/messaging';
 import { readFileSync } from 'fs';
+import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
 
 export interface PushMessage {
   readonly title: string;
   readonly body: string;
   readonly data?: Record<string, string>;
+}
+
+export interface PushOwner {
+  readonly userId: string;
+  readonly tenantId: string;
+  readonly sessionId?: string;
 }
 
 /**
@@ -85,6 +98,41 @@ export class PushService {
       return Buffer.from(inline, 'base64').toString('utf8');
     }
     return null;
+  }
+
+  /**
+   * Points a phone's push address at the user signed in on it. One phone has
+   * one address, so whoever used the phone before stops receiving there. The
+   * session remembers its phone, so ending it can remove the address again
+   * (SessionService).
+   */
+  async registerDevice(
+    owner: PushOwner,
+    dto: RegisterDeviceTokenDto,
+  ): Promise<DeviceToken> {
+    const { userId, tenantId, sessionId } = owner;
+    const { deviceId, fcmToken } = dto;
+    const platform = dto.platform ?? 'ANDROID';
+    if (sessionId) {
+      // An access token outlives its revoked session by up to 15 minutes; it
+      // must not put the address back.
+      const linked = await this.prisma.session.updateMany({
+        where: { id: sessionId, tenantId, userId, revokedAt: null },
+        data: { deviceId },
+      });
+      if (linked.count === 0) throw new UnauthorizedException('Session ended');
+    }
+    const [, token] = await this.prisma.$transaction([
+      this.prisma.deviceToken.deleteMany({
+        where: { fcmToken, userId: { not: userId } },
+      }),
+      this.prisma.deviceToken.upsert({
+        where: { userId_deviceId: { userId, deviceId } },
+        create: { userId, deviceId, fcmToken, platform },
+        update: { fcmToken, platform, lastSeenAt: new Date() },
+      }),
+    ]);
+    return token;
   }
 
   /**

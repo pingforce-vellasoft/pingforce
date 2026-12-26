@@ -12,14 +12,17 @@ function makeService(idle: { tenantId: string; userId: string } | null) {
       findFirst,
       findMany: jest.fn().mockResolvedValue([]),
       update: jest.fn(),
+      updateMany: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
     },
     refreshToken: { updateMany: jest.fn() },
+    deviceToken: { deleteMany: jest.fn() },
     $transaction: jest.fn().mockResolvedValue([]),
   };
   const service = new SessionService(
     prisma as unknown as Deps[0],
     { log: jest.fn().mockResolvedValue(undefined) } as unknown as Deps[1],
-    { markLogout: jest.fn() } as unknown as Deps[2],
+    { markLogout: jest.fn(), markLogoutAll: jest.fn() } as unknown as Deps[2],
   );
   return { service, prisma };
 }
@@ -62,6 +65,51 @@ describe('SessionService idle portal sessions', () => {
       tenantId: 't1',
       userId: 'u1',
       NOT: { platform: 'WEB', lastActivityAt: { lt: cutoff } },
+    });
+  });
+});
+
+describe('SessionService push addresses', () => {
+  function forSession(platform: string, deviceId: string | null, others = 0) {
+    const made = makeService(null);
+    made.prisma.session.findFirst
+      .mockReset()
+      .mockResolvedValue({ id: 's1', platform, deviceId });
+    made.prisma.session.count.mockResolvedValue(others);
+    return made;
+  }
+
+  it('drops the address of the phone whose session ends', async () => {
+    const { service, prisma } = forSession('MOBILE', 'phone-1');
+    await service.revoke('t1', 'u1', 's1', 'ADMIN_REVOKED', 'admin');
+    expect(prisma.session.count.mock.calls[0][0].where).toMatchObject({
+      tenantId: 't1',
+      userId: 'u1',
+      deviceId: 'phone-1',
+      id: { not: 's1' },
+    });
+    expect(prisma.deviceToken.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', deviceId: 'phone-1' },
+    });
+  });
+
+  it('keeps it while the user has another login on that phone', async () => {
+    const { service, prisma } = forSession('MOBILE', 'phone-1', 1);
+    await service.revoke('t1', 'u1', 's1', 'LOGOUT');
+    expect(prisma.deviceToken.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps it when a portal session ends', async () => {
+    const { service, prisma } = forSession('WEB', null);
+    await service.revoke('t1', 'u1', 's1', 'LOGOUT');
+    expect(prisma.deviceToken.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('drops every address on sign out everywhere', async () => {
+    const { service, prisma } = makeService(null);
+    await service.revokeAllForUser('t1', 'u1', 'ADMIN_FORCED_LOGOUT', 'admin');
+    expect(prisma.deviceToken.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
     });
   });
 });

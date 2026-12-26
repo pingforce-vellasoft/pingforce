@@ -17,6 +17,7 @@ import { RequirePermission } from '../rbac/decorators/require-permission.decorat
 import { IPrismaService } from '@pingforce-monorepo/shared';
 import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
 import { UpsertEmailConfigDto } from './dto/upsert-email-config.dto';
+import { PushService } from './push.service';
 import { TenantEmailConfigService } from './tenant-email-config.service';
 
 interface AuthRequest {
@@ -24,6 +25,7 @@ interface AuthRequest {
     userId: string;
     tenantId: string;
     role: string;
+    sessionId?: string;
   };
 }
 
@@ -36,6 +38,7 @@ interface AuthRequest {
 export class NotificationsController {
   constructor(
     @Inject('IPrismaService') private readonly prisma: IPrismaService,
+    private readonly push: PushService,
     private readonly emailConfig: TenantEmailConfigService,
   ) {}
 
@@ -75,22 +78,7 @@ export class NotificationsController {
     @Req() req: AuthRequest,
     @Body() dto: RegisterDeviceTokenDto,
   ) {
-    return this.prisma.deviceToken.upsert({
-      where: {
-        userId_deviceId: { userId: req.user.userId, deviceId: dto.deviceId },
-      },
-      create: {
-        userId: req.user.userId,
-        deviceId: dto.deviceId,
-        fcmToken: dto.fcmToken,
-        platform: dto.platform ?? 'ANDROID',
-      },
-      update: {
-        fcmToken: dto.fcmToken,
-        platform: dto.platform ?? 'ANDROID',
-        lastSeenAt: new Date(),
-      },
-    });
+    return this.push.registerDevice(req.user, dto);
   }
 
   @Delete('device-tokens/:deviceId')
