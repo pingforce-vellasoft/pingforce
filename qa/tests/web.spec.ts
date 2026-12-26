@@ -174,7 +174,7 @@ test('N-AUTH-12 reopening the portal after 30 minutes asks to sign in', async ({
       String(Date.now() - 31 * 60_000),
     ),
   );
-  await page.goto('/dashboard/employees');
+  await page.goto('/dashboard/workforce/employees');
   await expect(page).toHaveURL(/\/login/);
   await expect(
     page.getByText('You were signed out after 30 minutes without activity'),
