@@ -84,9 +84,6 @@ async function signIn(
 test('N-AUTH-05 login form checks fields and hides why a sign-in failed', async ({
   page,
 }) => {
-  // Login is limited to 10 a minute; the API tests just before used some.
-  test.setTimeout(120_000);
-  await new Promise((resolve) => setTimeout(resolve, 61_000));
   await page.goto('/login');
   const submit = page.getByRole('button', { name: 'Sign In', exact: true });
   await page.getByLabel('Email').focus();
