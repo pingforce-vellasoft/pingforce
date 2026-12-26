@@ -1029,7 +1029,7 @@ export class GeofenceSettingsComponent
   }
 
   goToEmployees() {
-    void this.router.navigate(['/workforce/employees']);
+    void this.router.navigate(['/dashboard/workforce/employees']);
   }
 
   /**

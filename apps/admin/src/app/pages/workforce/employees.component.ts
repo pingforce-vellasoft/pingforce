@@ -161,7 +161,7 @@ export class EmployeesComponent implements OnInit {
   }
 
   view(e: Employee) {
-    this.router.navigate(['/workforce/employee', e.id]);
+    this.router.navigate(['/dashboard/workforce/employee', e.id]);
   }
 
   edit(e: Employee) {

@@ -636,7 +636,7 @@ export class GeofenceEmployeesDialogComponent implements OnInit {
 
   goToEmployees(): void {
     this.dialogRef.close();
-    void this.router.navigate(['/workforce/employees']);
+    void this.router.navigate(['/dashboard/workforce/employees']);
   }
 
   fullName(e: {

@@ -129,6 +129,8 @@ async function seed(): Promise<void> {
             punch3: 'QA-PUNCH-3',
             manager: 'QA-MGR',
             report: 'QA-REPORT',
+            // Unlocked from its employee page (P2-AUTH-13).
+            lockout: 'QA-LOCKOUT',
           };
           if (ownEmployee[name]) {
             const existing = await tx.employee.findFirst({

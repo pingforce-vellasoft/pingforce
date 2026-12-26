@@ -8,6 +8,8 @@ interface Named {
 
 export interface EmployeeDetail {
   id: string;
+  /** Login account; none for an employee who was never invited. */
+  userId?: string | null;
   employeeCode: string;
   firstName: string;
   lastName: string;

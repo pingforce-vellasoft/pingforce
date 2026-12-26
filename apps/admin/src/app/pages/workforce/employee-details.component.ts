@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute } from '@angular/router';
+import { AccountSecurityComponent } from './account-security.component';
 import { EmployeeDetailsService } from './employee-details.service';
 
 @Component({
@@ -18,6 +19,7 @@ import { EmployeeDetailsService } from './employee-details.service';
     MatButtonModule,
     MatDividerModule,
     MatProgressBarModule,
+    AccountSecurityComponent,
   ],
   providers: [EmployeeDetailsService],
   template: `
@@ -193,6 +195,13 @@ import { EmployeeDetailsService } from './employee-details.service';
                 }
               </div>
             </div>
+
+            @if (e.userId; as userId) {
+              <app-account-security
+                [userId]="userId"
+                [name]="e.firstName + ' ' + e.lastName"
+              />
+            }
           </div>
         </div>
       }

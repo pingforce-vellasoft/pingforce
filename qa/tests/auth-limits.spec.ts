@@ -56,6 +56,7 @@ async function expectSignedOut(
 }
 
 test('P2-AUTH-10/11/13 lockout after 5 failures, locked means locked, admin unlock', async ({
+  page,
   request,
   accounts,
 }) => {
@@ -83,11 +84,27 @@ test('P2-AUTH-10/11/13 lockout after 5 failures, locked means locked, admin unlo
   });
   expect(status.status(), await status.text()).toBe(200);
 
-  // P2-AUTH-13: an administrator unlock lets the user straight back in.
-  const unlock = await request.post(`/api/v1/security/users/${userId}/unlock`, {
-    headers: bearer(accounts.admin),
-  });
-  expect(unlock.ok(), await unlock.text()).toBeTruthy();
+  // P2-AUTH-13: an administrator unlock lets the user straight back in. It is
+  // done in the portal, with the shared session to save a sign-in. The lock
+  // lasts 1 minute here, so the button must be used before it ends.
+  await page.addInitScript(
+    (token) => localStorage.setItem('pingforce_admin_token', token),
+    accounts.admin.accessToken,
+  );
+  await page.goto('/dashboard/workforce/employees');
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'QA-LOCKOUT' })
+    .getByTitle('View details')
+    .click();
+  await expect(page.getByText('Locked', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.getByText('Unlocked. They can sign in now.')).toBeVisible();
+  await expect(page.getByText('Not locked', { exact: true })).toBeVisible();
+  // P2-AUTH-16: the session opened above is listed.
+  await expect(
+    page.getByRole('button', { name: /^Sign out / }).first(),
+  ).toBeVisible();
   const after = await attempt(request, 'lockout');
   expect(after.status(), await after.text()).toBe(200);
 });
