@@ -6,6 +6,8 @@ import '../../../core/auth/auth_session.dart';
 import '../../../core/hardware/device_identity.dart';
 import '../../../core/hardware/device_signing_key.dart';
 import '../../../injection_container.dart';
+import '../../auth/presentation/sign_out.dart';
+import '../data/device_error.dart';
 import '../data/devices_remote_data_source.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -31,8 +33,7 @@ class DeviceBindingScreen extends ConsumerStatefulWidget {
 class _DeviceBindingScreenState extends ConsumerState<DeviceBindingScreen> {
   DeviceFingerprint? _fingerprint;
   bool _isLoading = false;
-  String? _error;
-  bool _alreadyBoundElsewhere = false;
+  DeviceError? _error;
 
   @override
   void initState() {
@@ -65,25 +66,22 @@ class _DeviceBindingScreenState extends ConsumerState<DeviceBindingScreen> {
       context.go('/home');
     } catch (e) {
       if (!mounted) return;
-      final message = _messageOf(e);
+      // The login ended meanwhile (an administrator signed this phone out).
+      if (!AuthSession.instance.isAuthenticated) {
+        context.go('/auth/login');
+        return;
+      }
       setState(() {
         _isLoading = false;
-        // DEVICE-008: a binding already exists, so this handset can only be
-        // adopted through the admin-approved change queue.
-        _alreadyBoundElsewhere =
-            message.contains('DEVICE-008') ||
-            message.toLowerCase().contains('already bound');
-        _error = _alreadyBoundElsewhere
-            ? 'Your account is already bound to another device. Request a '
-                  'device change to move it to this one.'
-            : message;
+        _error = DeviceError.of(e);
       });
     }
   }
 
-  static String _messageOf(Object error) {
-    final text = error.toString();
-    return text.isEmpty ? 'Could not register this device.' : text;
+  Future<void> _signOut() async {
+    setState(() => _isLoading = true);
+    await signOutHere(ref);
+    if (mounted) context.go('/auth/login');
   }
 
   @override
@@ -153,14 +151,14 @@ class _DeviceBindingScreenState extends ConsumerState<DeviceBindingScreen> {
                 if (_error != null) ...[
                   const SizedBox(height: 16),
                   Text(
-                    _error!,
+                    _error!.message,
                     style: TextStyle(color: theme.colorScheme.error),
                     textAlign: TextAlign.center,
                   ),
                 ],
 
                 const SizedBox(height: 24),
-                if (_alreadyBoundElsewhere)
+                if (_error?.code == DeviceError.accountAlreadyBound)
                   FilledButton(
                     onPressed: () => context.push('/device/change-request'),
                     child: const Padding(
@@ -182,6 +180,11 @@ class _DeviceBindingScreenState extends ConsumerState<DeviceBindingScreen> {
                           : const Text('Register this device'),
                     ),
                   ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _isLoading ? null : _signOut,
+                  child: const Text('Sign out'),
+                ),
               ],
             ),
           ),
