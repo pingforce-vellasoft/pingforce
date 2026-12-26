@@ -32,8 +32,26 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       return await _processAuthResponse(responseData);
     } catch (e) {
-      return const Left(ServerFailure('Invalid email or password.'));
+      return Left(_loginFailure(e));
     }
+  }
+
+  /// Keeps the reasons for a refused sign-in apart: each needs another action.
+  Failure _loginFailure(Object error) {
+    if (error is! DioException) {
+      return const ServerFailure('Could not sign in.');
+    }
+    final response = error.response;
+    if (response == null) return const NetworkFailure('No connection.');
+    final data = response.data;
+    final message = data is Map ? data['message'] : null;
+    return switch (response.statusCode) {
+      400 || 401 => const CredentialFailure('Invalid email or password.'),
+      // At sign-in the API answers 403 only for a locked account.
+      403 => AccountLockedFailure(message is String ? message : ''),
+      429 => const TooManyRequestsFailure('Too many attempts.'),
+      _ => const ServerFailure('Could not sign in.'),
+    };
   }
 
   @override

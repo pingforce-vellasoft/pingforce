@@ -1351,7 +1351,7 @@
       "Use synthetic accounts and data only"
     ],
     "steps": ["Right password during lockout"],
-    "expected": ["403 PWD-006"],
+    "expected": ["403 with the minutes left"],
     "automation": {
       "status": "implemented-unverified",
       "file": "qa/tests/auth-limits.spec.ts"

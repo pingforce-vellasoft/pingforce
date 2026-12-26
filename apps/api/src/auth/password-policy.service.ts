@@ -60,13 +60,15 @@ export class PasswordPolicyService {
     return !!user.lockedUntil && user.lockedUntil > now;
   }
 
-  /** Throws PWD-006 while the lock window is open. */
-  assertNotLocked(user: LockableUser): void {
-    if (this.isLocked(user)) {
-      throw new ForbiddenException(
-        'PWD-006: Account locked after repeated failed sign-in attempts. Try again later or contact your administrator.',
-      );
-    }
+  /** Refuses with the time left while the lock window is open (PWD-006). */
+  assertNotLocked(user: LockableUser, now: Date = new Date()): void {
+    if (!user.lockedUntil || user.lockedUntil <= now) return;
+    const minutes = Math.ceil(
+      (user.lockedUntil.getTime() - now.getTime()) / 60_000,
+    );
+    throw new ForbiddenException(
+      `Your account is locked because of too many wrong passwords. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
+    );
   }
 
   /**

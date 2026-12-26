@@ -12,11 +12,13 @@ class AuthErrorBanner extends StatelessWidget {
   const AuthErrorBanner({
     super.key,
     required this.code,
+    required this.message,
     required this.shakeAnim,
     required this.onDismiss,
   });
 
   final AuthErrorCode code;
+  final String message;
   final Animation<double> shakeAnim;
   final VoidCallback onDismiss;
 
@@ -67,7 +69,7 @@ class AuthErrorBanner extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    code.message,
+                    message,
                     style: AppTypography.bodySmall.copyWith(
                       color: Theme.of(context)
                           .colorScheme

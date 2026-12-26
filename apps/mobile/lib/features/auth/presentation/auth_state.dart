@@ -22,6 +22,7 @@ enum AuthErrorCode {
   tenantSuspended,      // AUTH-002: Workspace suspended
   invalidCredentials,   // AUTH-003: Wrong username or password
   accountLocked,        // AUTH-004: Too many failed attempts
+  tooManyAttempts,      // Sign-in limit per minute reached
   accountDisabled,      // AUTH-005: Account deactivated
   sessionExpired,       // AUTH-006: Token expired
   deviceNotRegistered,  // AUTH-007: Device not enrolled for this account
@@ -41,6 +42,8 @@ extension AuthErrorCodeX on AuthErrorCode {
           'Incorrect Credentials',
         AuthErrorCode.accountLocked =>
           'Account Locked',
+        AuthErrorCode.tooManyAttempts =>
+          'Too Many Attempts',
         AuthErrorCode.accountDisabled =>
           'Account Disabled',
         AuthErrorCode.sessionExpired =>
@@ -64,7 +67,9 @@ extension AuthErrorCodeX on AuthErrorCode {
         AuthErrorCode.invalidCredentials =>
           'Your email or password is incorrect. Please try again.',
         AuthErrorCode.accountLocked =>
-          'Your account is temporarily locked due to too many failed attempts. Try again in 15 minutes.',
+          'Your account is locked because of too many wrong passwords. Try again later.',
+        AuthErrorCode.tooManyAttempts =>
+          'Wait a minute, then try again.',
         AuthErrorCode.accountDisabled =>
           'Your account has been disabled. Please contact your administrator.',
         AuthErrorCode.sessionExpired =>
@@ -131,6 +136,7 @@ class LoginState with _$LoginState {
     String? passwordError,
     // Auth error banner (AUTH-001 to AUTH-008)
     @Default(AuthErrorCode.none) AuthErrorCode authError,
+    String? authErrorDetail, // the server's own words; see authErrorText
     // Tenant branding (revealed after step 1 resolves)
     String? resolvedTenantName,
     String? resolvedTenantLogoUrl,
@@ -140,6 +146,15 @@ class LoginState with _$LoginState {
 
   bool get hasBanner =>
       authError != AuthErrorCode.none;
+
+  /// A lock says how long is left. Forgot password also ends it.
+  String get authErrorText {
+    if (authError != AuthErrorCode.accountLocked) return authError.message;
+    final detail = authErrorDetail ?? '';
+    return '${detail.isEmpty ? authError.message : detail} '
+        'To get in sooner, use Forgot password.';
+  }
+
   bool get hasFieldErrors =>
       tenantCodeError != null ||
       usernameError != null ||
