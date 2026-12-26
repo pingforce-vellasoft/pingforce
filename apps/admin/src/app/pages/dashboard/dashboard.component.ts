@@ -87,7 +87,7 @@ import { AuthService } from '../../core/auth/auth.service';
           </mat-menu>
         }
 
-        <button mat-icon-button (click)="logout()">
+        <button mat-icon-button aria-label="Log out" (click)="logout()">
           <mat-icon>logout</mat-icon>
         </button>
       </mat-toolbar>

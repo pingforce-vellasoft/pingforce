@@ -81,6 +81,19 @@ export class AuthController {
     return this.authService.refreshToken(refreshDto.refreshToken);
   }
 
+  @ApiOperation({
+    summary: 'End the login a refresh token belongs to (needs no access token)',
+  })
+  @ApiResponse({ status: 200, description: 'Ended, or already over.' })
+  @Post('logout-token')
+  @HttpCode(HttpStatus.OK)
+  async logoutToken(
+    @Body() dto: RefreshTokenDto,
+  ): Promise<{ message: string }> {
+    await this.authService.endLogin(dto.refreshToken);
+    return { message: 'Logged out' };
+  }
+
   @ApiOperation({ summary: 'Request password reset (sends OTP by email)' })
   @ApiResponse({ status: 200, description: 'Generic acknowledgement.' })
   @Throttle({

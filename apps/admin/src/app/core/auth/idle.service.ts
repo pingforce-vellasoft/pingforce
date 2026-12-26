@@ -15,9 +15,8 @@ const KEEP_ALIVE_MS = 5 * MINUTE_MS;
  * an unattended screen signed in.
  *
  * The time of last use is shared by all tabs, so work in one keeps the others
- * open. Each tab only clears itself. Telling the API could make two tabs
- * present the same refresh token, which it treats as theft and answers by
- * ending every session. It refuses an idle portal session by itself.
+ * open. The API also refuses an idle portal session by itself, for a browser
+ * that was closed.
  */
 @Injectable({ providedIn: 'root' })
 export class IdleService {

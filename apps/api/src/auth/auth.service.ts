@@ -517,6 +517,33 @@ export class AuthService implements IAuthService {
     );
   }
 
+  /**
+   * Ends the login a refresh token belongs to. Holding the token is the proof,
+   * so it works after the access token expired, and for platform accounts,
+   * which have no session row. A token that is already over changes nothing
+   * and is not a replay: two tabs may log out at the same moment.
+   */
+  async endLogin(token: string): Promise<void> {
+    const stored = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: this.hashRefreshToken(token) },
+    });
+    if (!stored || stored.revokedAt) return;
+
+    if (stored.userId && stored.sessionId) {
+      await this.sessionService.revoke(
+        stored.tenantId,
+        stored.userId,
+        stored.sessionId,
+        'LOGOUT',
+      );
+      return;
+    }
+    await this.prisma.refreshToken.update({
+      where: { id: stored.id },
+      data: { revokedAt: new Date(), revokeReason: 'LOGOUT' },
+    });
+  }
+
   /** Logout-all: invalidates every access token (tokenVersion) and revokes all sessions/refresh tokens. */
   async logoutAll(tenantId: string, userId: string): Promise<void> {
     if (tenantId === 'SYSTEM') {

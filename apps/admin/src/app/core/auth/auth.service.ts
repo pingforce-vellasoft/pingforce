@@ -86,15 +86,26 @@ export class AuthService {
   }
 
   logout() {
+    this.endServerLogin();
     this.signedOutReason.set(null);
     this.leaveToLogin();
   }
 
   /** `navigate: false` while the app starts: the route guard does it then. */
   endIdleSession({ navigate = true } = {}) {
+    this.endServerLogin();
     this.signedOutReason.set('idle');
     if (navigate) this.leaveToLogin();
     else this.clearSession();
+  }
+
+  /** Not awaited: leaving must work without a connection too. */
+  private endServerLogin() {
+    const refreshToken = localStorage.getItem(this.REFRESH_TOKEN_KEY);
+    if (!refreshToken) return;
+    this.http
+      .post('/api/v1/auth/logout-token', { refreshToken })
+      .subscribe({ error: () => undefined });
   }
 
   private leaveToLogin() {
