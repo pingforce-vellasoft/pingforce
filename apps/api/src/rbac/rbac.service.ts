@@ -9,6 +9,7 @@ import {
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { IPrismaService } from '@pingforce-monorepo/shared';
+import { SYSTEM_ROLE_GRANTS } from './permission-catalog';
 
 interface CachedGrant {
   readonly module: string;
@@ -571,6 +572,9 @@ export class RbacService {
     // First, verify the role belongs to the tenant
     const role = await this.prisma.role.findFirst({
       where: { id: roleId, tenantId },
+      include: {
+        permissions: { select: { permissionId: true, dataScope: true } },
+      },
     });
 
     if (!role) {
@@ -585,7 +589,7 @@ export class RbacService {
     const found = ids.length
       ? await this.prisma.permission.findMany({
           where: { id: { in: ids } },
-          select: { id: true, module: true },
+          select: { id: true, module: true, action: true },
         })
       : [];
     if (found.length !== ids.length) {
@@ -602,6 +606,20 @@ export class RbacService {
       );
     }
 
+    // The portal sends only which permissions are ticked. Falling back to OWN
+    // here would cut a tenant admin down to their own records, so a permission
+    // keeps its scope and a built-in role gets its normal one.
+    const current = new Map(
+      role.permissions.map((p) => [p.permissionId, p.dataScope]),
+    );
+    const builtIn = role.isSystem ? (SYSTEM_ROLE_GRANTS[role.code] ?? []) : [];
+    const scopeOf = (p: { id: string; module: string; action: string }) =>
+      dataScopes?.[p.id] ??
+      current.get(p.id) ??
+      builtIn.find((g) => g.module === p.module && g.action === p.action)
+        ?.dataScope ??
+      'OWN';
+
     // Replace the grant set atomically — a crash between delete and insert
     // must never leave the role with no permissions (PRISMA_GUIDELINES.md §10)
     await this.prisma.$transaction([
@@ -611,10 +629,10 @@ export class RbacService {
       ...(ids.length > 0
         ? [
             this.prisma.rolePermission.createMany({
-              data: ids.map((permissionId) => ({
+              data: found.map((p) => ({
                 roleId,
-                permissionId,
-                dataScope: dataScopes?.[permissionId] ?? 'OWN',
+                permissionId: p.id,
+                dataScope: scopeOf(p),
               })),
             }),
           ]
