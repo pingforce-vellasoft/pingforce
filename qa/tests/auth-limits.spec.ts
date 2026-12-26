@@ -73,8 +73,9 @@ test('P2-AUTH-10/11/13 lockout after 5 failures, locked means locked, admin unlo
   // P2-AUTH-11: the right password is refused while the lock is open.
   const locked = await attempt(request, 'lockout');
   expect(locked.status(), await locked.text()).toBe(403);
+  // deploy/qa/compose.yml sets PASSWORD_LOCKOUT_MINUTES to 1.
   expect((await locked.json()).message).toMatch(
-    /^Your account is locked .* Try again in (29|30) minutes\.$/,
+    /^Your account is locked .* Try again in 1 minute\.$/,
   );
 
   const status = await request.get(`/api/v1/security/users/${userId}/status`, {
