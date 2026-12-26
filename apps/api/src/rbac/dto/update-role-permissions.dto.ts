@@ -23,7 +23,8 @@ export class UpdateRolePermissionsDto {
 
   /**
    * Optional per-permission data scope (DataScope.md §4). Permissions not
-   * listed here default to OWN.
+   * listed here keep their scope; newly added ones get the built-in role's
+   * scope, or OWN on a custom role.
    */
   @IsOptional()
   @IsArray()

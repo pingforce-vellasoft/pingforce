@@ -6,10 +6,24 @@ import {
 import { RbacService } from './rbac.service';
 
 /** Granting permissions to a tenant role (PUT /rbac/roles/:id/permissions). */
-function makeService(found: { id: string; module: string }[]) {
+function makeService(
+  found: { id: string; module: string; action?: string }[],
+  role: {
+    code?: string;
+    isSystem?: boolean;
+    permissions?: { permissionId: string; dataScope: string }[];
+  } = {},
+) {
   const prisma = {
     role: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'r1', tenantId: 't1' }),
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'r1',
+        tenantId: 't1',
+        code: 'CUSTOM',
+        isSystem: false,
+        permissions: [],
+        ...role,
+      }),
       findUnique: jest.fn().mockResolvedValue({ id: 'r1', permissions: [] }),
     },
     permission: { findMany: jest.fn().mockResolvedValue(found) },
@@ -43,6 +57,41 @@ describe('RbacService.updateRolePermissions', () => {
       ],
     });
   });
+
+  it('keeps the scope of permissions the portal sends without one', async () => {
+    const { service, prisma } = makeService(
+      [
+        { id: 'p1', module: 'EMPLOYEES', action: 'READ' },
+        { id: 'p2', module: 'LEADS', action: 'READ' },
+      ],
+      { permissions: [{ permissionId: 'p1', dataScope: 'TEAM' }] },
+    );
+    await service.updateRolePermissions('t1', 'r1', ['p1', 'p2']);
+    expect(prisma.rolePermission.createMany).toHaveBeenCalledWith({
+      data: [
+        { roleId: 'r1', permissionId: 'p1', dataScope: 'TEAM' },
+        { roleId: 'r1', permissionId: 'p2', dataScope: 'OWN' },
+      ],
+    });
+  });
+
+  it.each([
+    ['ADMIN_MANAGER', true, 'ALL'],
+    // A custom role that only borrows the code is not trusted with ALL.
+    ['ADMIN_MANAGER', false, 'OWN'],
+  ])(
+    'a permission added to %s (built-in: %s) gets scope %s',
+    async (code, isSystem, dataScope) => {
+      const { service, prisma } = makeService(
+        [{ id: 'p1', module: 'EMPLOYEES', action: 'READ' }],
+        { code, isSystem },
+      );
+      await service.updateRolePermissions('t1', 'r1', ['p1']);
+      expect(prisma.rolePermission.createMany).toHaveBeenCalledWith({
+        data: [{ roleId: 'r1', permissionId: 'p1', dataScope }],
+      });
+    },
+  );
 
   it('refuses unknown permission ids with 400, before touching grants', async () => {
     const { service, prisma } = makeService([{ id: 'p1', module: 'LEADS' }]);

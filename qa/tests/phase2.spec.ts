@@ -248,6 +248,13 @@ test('P2-RBAC-05/06 custom role: grants validated, platform modules withheld', a
       dataScope: 'ALL',
       permission: { module: 'LEADS', action: 'READ' },
     });
+    // The portal saves without scopes: that must not narrow the role to OWN.
+    const resaved = await request.put(
+      `/api/v1/rbac/roles/${roleId}/permissions`,
+      { headers: admin, data: { permissionIds: [leadsRead!.id] } },
+    );
+    expect(resaved.ok(), await resaved.text()).toBeTruthy();
+    expect((await resaved.json()).permissions[0].dataScope).toBe('ALL');
     // Another tenant cannot touch the role.
     const foreign = await request.put(
       `/api/v1/rbac/roles/${roleId}/permissions`,
