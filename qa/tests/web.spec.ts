@@ -180,3 +180,29 @@ test('N-AUTH-12 reopening the portal after 30 minutes asks to sign in', async ({
     page.getByText('You were signed out after 30 minutes without activity'),
   ).toBeVisible();
 });
+
+for (const [who, workspace, email] of [
+  ['staff', 'QA_ALPHA', 'approver@qa.pingforce.test'],
+  ['Super Admin', '', 'super@qa.pingforce.test'],
+])
+  test(`N-AUTH-13 portal Log out ends the login on the server: ${who}`, async ({
+    page,
+    request,
+  }) => {
+    await signIn(page, workspace, email);
+    await expect(page).toHaveURL(/\/dashboard/);
+    const refreshToken = await page.evaluate(() =>
+      localStorage.getItem('pingforce_admin_refresh_token'),
+    );
+    expect(refreshToken).toBeTruthy();
+    const ended = page.waitForResponse((r) =>
+      r.url().endsWith('/api/v1/auth/logout-token'),
+    );
+    await page.getByRole('button', { name: 'Log out' }).click();
+    expect((await ended).status()).toBe(200);
+    await expect(page).toHaveURL(/\/login/);
+    const renewed = await request.post('/api/v1/auth/refresh', {
+      data: { refreshToken },
+    });
+    expect(renewed.status()).toBe(401);
+  });

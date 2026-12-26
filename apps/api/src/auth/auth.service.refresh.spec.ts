@@ -57,6 +57,7 @@ function makeService(stored: StoredToken | null) {
     endIfIdle: jest.fn().mockResolvedValue(false),
     touch: jest.fn().mockResolvedValue(undefined),
     revokeAllForUser: jest.fn().mockResolvedValue(undefined),
+    revoke: jest.fn().mockResolvedValue(undefined),
   };
   const auditService = { log: jest.fn().mockResolvedValue(undefined) };
   const loginHistory = {
@@ -90,6 +91,57 @@ function makeService(stored: StoredToken | null) {
   );
   return { service, prisma, sessionService, loginHistory };
 }
+
+describe('AuthService.endLogin', () => {
+  const token = {
+    id: 'rt1',
+    userId: 'u1',
+    superAdminId: null,
+    sessionId: 's1',
+    tenantId: 't1',
+    revokedAt: null,
+    expiresAt: FUTURE,
+  };
+
+  it('ends the session the token belongs to, and only that one', async () => {
+    const { service, sessionService } = makeService(token);
+    await service.endLogin('t');
+    expect(sessionService.revoke).toHaveBeenCalledWith(
+      't1',
+      'u1',
+      's1',
+      'LOGOUT',
+    );
+    expect(sessionService.revokeAllForUser).not.toHaveBeenCalled();
+  });
+
+  it('ends a platform login, which has no session', async () => {
+    const { service, prisma, sessionService } = makeService({
+      ...token,
+      userId: null,
+      superAdminId: 'sa1',
+      sessionId: null,
+      tenantId: 'SYSTEM',
+    });
+    await service.endLogin('t');
+    expect(sessionService.revoke).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.update).toHaveBeenCalledWith({
+      where: { id: 'rt1' },
+      data: { revokedAt: expect.any(Date), revokeReason: 'LOGOUT' },
+    });
+  });
+
+  it.each([
+    ['unknown', null],
+    ['already over', { ...token, revokedAt: PAST, revokeReason: 'ROTATED' }],
+  ])('changes nothing for a token that is %s', async (_, stored) => {
+    const { service, prisma, sessionService } = makeService(stored);
+    await service.endLogin('t');
+    expect(sessionService.revoke).not.toHaveBeenCalled();
+    expect(sessionService.revokeAllForUser).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.update).not.toHaveBeenCalled();
+  });
+});
 
 describe('AuthService.refreshToken', () => {
   it('rejects unknown tokens', async () => {
