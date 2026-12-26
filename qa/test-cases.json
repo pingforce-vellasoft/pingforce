@@ -3803,5 +3803,47 @@
       "file": "qa/tests/auth-limits.spec.ts"
     },
     "relatedUnitSuite": "apps/api/src/auth/password-policy.service.spec.ts"
+  },
+  {
+    "id": "N-AUTH-11",
+    "module": "Authentication",
+    "title": "Portal inactivity logout",
+    "priority": "P1",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/SessionManagement.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": [
+      "Leave the portal unused for 29.5 minutes, press a key, then leave it unused for 30 minutes"
+    ],
+    "expected": [
+      "A warning in the last minute, cleared by the key press; then back at login with the reason"
+    ],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/web.spec.ts"
+    },
+    "relatedUnitSuite": null
+  },
+  {
+    "id": "N-AUTH-12",
+    "module": "Authentication",
+    "title": "Portal reopened after inactivity",
+    "priority": "P1",
+    "requirement": "docs/project_specifications/Milestone-2-Core-Platform/2.1_Authentication/SessionManagement.md",
+    "preconditions": [
+      "Isolated QA database seeded with QA_ALPHA and QA_BETA",
+      "Use synthetic accounts and data only"
+    ],
+    "steps": [
+      "Close the portal while signed in and open it again more than 30 minutes later"
+    ],
+    "expected": ["Login page with the reason, not the dashboard"],
+    "automation": {
+      "status": "implemented-unverified",
+      "file": "qa/tests/web.spec.ts"
+    },
+    "relatedUnitSuite": null
   }
 ]

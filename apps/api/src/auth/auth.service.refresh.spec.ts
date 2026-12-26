@@ -17,6 +17,7 @@ interface StoredToken {
   revokedAt: Date | null;
   revokeReason?: string | null;
   expiresAt: Date;
+  createdAt?: Date;
 }
 
 const FUTURE = new Date(Date.now() + 7 * 24 * 3600 * 1000);
@@ -53,6 +54,7 @@ function makeService(stored: StoredToken | null) {
   const jwtService = { sign: jest.fn().mockReturnValue('signed-jwt') };
   const sessionService = {
     isActive: jest.fn().mockResolvedValue(true),
+    endIfIdle: jest.fn().mockResolvedValue(false),
     touch: jest.fn().mockResolvedValue(undefined),
     revokeAllForUser: jest.fn().mockResolvedValue(undefined),
   };
@@ -198,6 +200,50 @@ describe('AuthService.refreshToken', () => {
       'Session has been revoked or expired',
     );
   });
+
+  it('rejects a portal session left idle, without rotating', async () => {
+    const { service, prisma, sessionService } = makeService({
+      id: 'rt1',
+      userId: 'u1',
+      superAdminId: null,
+      sessionId: 's1',
+      tenantId: 't1',
+      revokedAt: null,
+      expiresAt: FUTURE,
+    });
+    (sessionService.endIfIdle as jest.Mock).mockResolvedValue(true);
+    await expect(service.refreshToken('valid-token')).rejects.toThrow(
+      'Signed out after inactivity',
+    );
+    expect(prisma.refreshToken.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [61, false],
+    [59, true],
+  ])(
+    'a platform account idle for %i minutes: renewed = %s',
+    async (minutes, renewed) => {
+      const { service, prisma } = makeService({
+        id: 'rt1',
+        userId: null,
+        superAdminId: 'sa1',
+        sessionId: null,
+        tenantId: 'SYSTEM',
+        revokedAt: null,
+        expiresAt: FUTURE,
+        createdAt: new Date(Date.now() - minutes * 60_000),
+      });
+      (prisma.superAdmin.findUnique as jest.Mock).mockResolvedValue({
+        id: 'sa1',
+        status: 'ACTIVE',
+        tokenVersion: 1,
+      });
+      const result = service.refreshToken('valid-token');
+      if (renewed) await expect(result).resolves.toBeDefined();
+      else await expect(result).rejects.toThrow('Signed out after inactivity');
+    },
+  );
 
   it('rejects suspended users', async () => {
     const { service, prisma } = makeService({

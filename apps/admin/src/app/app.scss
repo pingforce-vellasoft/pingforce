@@ -5,3 +5,17 @@
   right: 0;
   z-index: 9999;
 }
+
+.idle-warning {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  max-width: calc(100vw - 32px);
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: #7a2e00;
+  color: #fff;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+}

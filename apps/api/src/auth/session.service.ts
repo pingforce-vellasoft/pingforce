@@ -5,6 +5,18 @@ import { LoginHistoryService } from './login-history.service';
 
 const SESSION_TTL_DAYS = 7; // matches refresh-token lifetime
 
+/**
+ * The portal signs itself out after 30 idle minutes. This is the server's own
+ * limit, for a closed browser or a copied token. Activity is only seen when
+ * the 15-minute access token is renewed, hence the extra time.
+ */
+const WEB_IDLE_LIMIT_MS = 60 * 60 * 1000;
+
+/** Portal activity before this moment is too old to continue from. */
+export function webIdleCutoff(): Date {
+  return new Date(Date.now() - WEB_IDLE_LIMIT_MS);
+}
+
 export interface SessionMeta {
   readonly deviceId?: string;
   readonly platform?: string;
@@ -69,6 +81,26 @@ export class SessionService {
     return !!session && !session.revokedAt && session.expiresAt > new Date();
   }
 
+  /** Ends a portal session nobody used for too long. Phones are exempt. */
+  async endIfIdle(sessionId: string): Promise<boolean> {
+    const session = await this.prisma.session.findFirst({
+      where: {
+        id: sessionId,
+        platform: 'WEB',
+        lastActivityAt: { lt: webIdleCutoff() },
+      },
+      select: { tenantId: true, userId: true },
+    });
+    if (!session) return false;
+    await this.revoke(
+      session.tenantId,
+      session.userId,
+      sessionId,
+      'IDLE_TIMEOUT',
+    );
+    return true;
+  }
+
   async touch(sessionId: string): Promise<void> {
     await this.prisma.session.updateMany({
       where: { id: sessionId, revokedAt: null },
@@ -83,6 +115,7 @@ export class SessionService {
         userId,
         revokedAt: null,
         expiresAt: { gt: new Date() },
+        NOT: { platform: 'WEB', lastActivityAt: { lt: webIdleCutoff() } },
       },
       select: {
         id: true,
