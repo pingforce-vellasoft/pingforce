@@ -137,3 +137,46 @@ test('N-AUTH-08 a session ended elsewhere returns to login and says so', async (
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login/);
 });
+
+test('N-AUTH-11 an unused portal warns, then signs out', async ({ page }) => {
+  await page.clock.install();
+  await signIn(page, 'QA_ALPHA', 'approver@qa.pingforce.test');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const warning = page.getByText(
+    'You will be signed out in less than a minute',
+  );
+
+  await page.clock.fastForward('29:30');
+  await expect(warning).toBeVisible();
+  await page.keyboard.press('Shift');
+  await expect(warning).toHaveCount(0);
+
+  await page.clock.fastForward('29:30');
+  await expect(warning).toBeVisible();
+  await page.clock.fastForward('00:31');
+  await expect(page).toHaveURL(/\/login/);
+  await expect(
+    page.getByText('You were signed out after 30 minutes without activity'),
+  ).toBeVisible();
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test('N-AUTH-12 reopening the portal after 30 minutes asks to sign in', async ({
+  page,
+}) => {
+  await signIn(page, 'QA_ALPHA', 'approver@qa.pingforce.test');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  // As if the browser was closed at the last use, 31 minutes ago.
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'pingforce_last_activity',
+      String(Date.now() - 31 * 60_000),
+    ),
+  );
+  await page.goto('/dashboard/workforce/employees');
+  await expect(page).toHaveURL(/\/login/);
+  await expect(
+    page.getByText('You were signed out after 30 minutes without activity'),
+  ).toBeVisible();
+});

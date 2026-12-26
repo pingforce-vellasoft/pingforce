@@ -2,5 +2,10 @@
 <div class="global-loader-container">
   <mat-progress-bar mode="indeterminate" color="primary"></mat-progress-bar>
 </div>
+} @if (idle.warning()) {
+<div class="idle-warning" role="alert">
+  You will be signed out in less than a minute. Click or press any key to stay
+  signed in.
+</div>
 }
 <router-outlet></router-outlet>

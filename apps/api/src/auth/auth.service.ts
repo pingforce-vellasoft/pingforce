@@ -19,7 +19,7 @@ import { GoogleAuthDto } from './dto/google-auth.dto';
 import { OAuth2Client } from 'google-auth-library';
 import { syncSystemRolePermissions } from '../rbac/permission-catalog';
 import { seedDefaultNotificationTemplates } from '../notifications/default-templates';
-import { SessionService, SessionMeta } from './session.service';
+import { SessionService, SessionMeta, webIdleCutoff } from './session.service';
 import { AuditService } from '../audit/audit.service';
 import { LoginHistoryService } from './login-history.service';
 import { OtpService } from './otp.service';
@@ -458,6 +458,12 @@ export class AuthService implements IAuthService {
         );
       }
 
+      // Platform accounts have no session row; the token is as old as the last
+      // renewal.
+      if (storedToken.createdAt < webIdleCutoff()) {
+        throw new UnauthorizedException('Signed out after inactivity');
+      }
+
       await rotate();
       return this.generateTokens(
         superAdmin.id,
@@ -473,6 +479,13 @@ export class AuthService implements IAuthService {
       !(await this.sessionService.isActive(storedToken.sessionId))
     ) {
       throw new UnauthorizedException('Session has been revoked or expired');
+    }
+
+    if (
+      storedToken.sessionId &&
+      (await this.sessionService.endIfIdle(storedToken.sessionId))
+    ) {
+      throw new UnauthorizedException('Signed out after inactivity');
     }
 
     const user = await this.prisma.user.findUnique({

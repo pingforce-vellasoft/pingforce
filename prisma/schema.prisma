@@ -249,7 +249,7 @@ model Session {
   lastActivityAt DateTime  @default(now())
   expiresAt      DateTime
   revokedAt      DateTime?
-  revokeReason   String? // LOGOUT, LOGOUT_ALL, ADMIN_REVOKE, TOKEN_REPLAY, PASSWORD_RESET, PASSWORD_CHANGE
+  revokeReason   String? // LOGOUT, LOGOUT_ALL, ADMIN_REVOKE, TOKEN_REPLAY, PASSWORD_RESET, PASSWORD_CHANGE, IDLE_TIMEOUT
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

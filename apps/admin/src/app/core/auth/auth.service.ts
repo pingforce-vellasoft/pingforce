@@ -34,8 +34,8 @@ export class AuthService {
     localStorage.getItem(this.IMPERSONATED_TENANT_KEY),
   );
 
-  /** The server ended the session; the login page says so. */
-  readonly sessionEnded = signal(false);
+  /** Why the person was signed out; the login page says so. */
+  readonly signedOutReason = signal<'ended' | 'idle' | null>(null);
 
   setImpersonatedTenant(tenantId: string | null) {
     if (tenantId) {
@@ -52,7 +52,7 @@ export class AuthService {
         if (response && response.accessToken) {
           this.setTokens(response.accessToken, response.refreshToken);
           this.isAuthenticated.set(true);
-          this.sessionEnded.set(false);
+          this.signedOutReason.set(null);
           // Drop any profile cached against the previous session before
           // re-fetching for the account that just signed in.
           this.profileFetch$ = null;
@@ -78,7 +78,7 @@ export class AuthService {
           }
         }),
         catchError((err) => {
-          this.sessionEnded.set(true);
+          this.signedOutReason.set('ended');
           this.leaveToLogin();
           throw err;
         }),
@@ -86,8 +86,15 @@ export class AuthService {
   }
 
   logout() {
-    this.sessionEnded.set(false);
+    this.signedOutReason.set(null);
     this.leaveToLogin();
+  }
+
+  /** `navigate: false` while the app starts: the route guard does it then. */
+  endIdleSession({ navigate = true } = {}) {
+    this.signedOutReason.set('idle');
+    if (navigate) this.leaveToLogin();
+    else this.clearSession();
   }
 
   private leaveToLogin() {

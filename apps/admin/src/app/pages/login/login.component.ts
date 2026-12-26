@@ -49,9 +49,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
         </mat-card-header>
 
         <mat-card-content>
-          @if (authService.sessionEnded()) {
+          @if (authService.signedOutReason(); as reason) {
             <p class="session-ended" role="status">
-              Your session has ended. Please sign in again.
+              @if (reason === 'idle') {
+                You were signed out after 30 minutes without activity.
+              } @else {
+                Your session has ended. Please sign in again.
+              }
             </p>
           }
           <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
