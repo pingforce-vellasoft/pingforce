@@ -1,3 +1,7 @@
+-- pingforce:allow-destructive reason=Removes only push notification addresses
+-- of users with no active phone login, and older duplicates of one address.
+-- No business data. The app registers its address again at every start.
+--
 -- Push addresses left behind by users who are no longer signed in on the phone.
 -- The app registers its address again at every start, so nothing in use is lost.
 DELETE FROM "device_tokens" t
