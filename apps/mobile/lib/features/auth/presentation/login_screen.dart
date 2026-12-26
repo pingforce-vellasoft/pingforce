@@ -59,21 +59,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       CurvedAnimation(parent: _shakeCtrl, curve: Curves.elasticOut),
     );
 
+    // Start signed out and empty, like the text fields: the keep-alive login
+    // notifier still holds the previous sign-in. Before the invite link below,
+    // which fills in the workspace.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(loginProvider.notifier).resetForm();
+    });
+
     // Consume an invite deep link (pingforce://invite?workspace=CODE&role=X):
     // pre-fill the workspace and move focus to the credentials. Runs after the
     // first frame so GoRouterState is available, and only once per screen.
     WidgetsBinding.instance.addPostFrameCallback((_) => _consumeInviteLink());
-
-    // The login notifier is keep-alive: reaching this screen again after a
-    // signed-in session (forced password change, sign-out, session expiry)
-    // finds isAuthenticated still true from the previous sign-in. The listen
-    // below fires on a state change, so a stale true makes the next successful
-    // sign-in a true => true no-op and the button appears dead. Clear it on
-    // entry so the screen always starts from a signed-out state.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref.read(loginProvider.notifier).clearAuthenticatedFlag();
-    });
   }
 
   void _consumeInviteLink() {

@@ -1,113 +1,143 @@
+import 'package:dartz/dartz.dart' hide State;
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile/core/error/failures.dart';
+import 'package:mobile/core/notifications/push_notifications_service.dart';
+import 'package:mobile/features/auth/data/models/user_model.dart';
+import 'package:mobile/features/auth/domain/entities/user.dart';
+import 'package:mobile/features/auth/domain/repositories/auth_repository.dart';
+import 'package:mobile/features/auth/domain/usecases/login_command.dart';
 import 'package:mobile/features/auth/presentation/auth_notifier.dart';
-import 'package:mobile/features/auth/presentation/auth_state.dart';
+import 'package:mobile/features/auth/presentation/login_screen.dart';
+import 'package:mobile/injection_container.dart';
 
-/// Regression coverage for the dead sign-in button after a forced password
-/// change.
-///
-/// `loginProvider` is keep-alive, so the `isAuthenticated: true` written by the
-/// first sign-in outlived the session that set it. The change-password screen
-/// then sent the user back to `/auth/login` with that flag still set, and the
-/// login screen only navigated on the `false => true` edge — so the second
-/// sign-in was a `true => true` no-op and the button did nothing.
-///
-/// The two halves of the fix are: whoever returns the user to the login screen
-/// invalidates the provider, and the login screen clears a stale flag on entry.
-/// Both rely on `invalidate` actually resetting the flag, which is what these
-/// assert.
+class _Repository implements AuthRepository {
+  int logins = 0;
+
+  @override
+  Future<Either<Failure, User>> login(
+    String email,
+    String password,
+    String tenantCode,
+  ) async {
+    logins++;
+    return Right(
+      UserModel.fromJson(const {
+        'id': 'u1',
+        'email': 'staff@example.test',
+        'role': 'EMPLOYEE_FIELD_STAFF',
+        'tenantId': 't1',
+        'tenantCode': 'TEST',
+        'isOnboarded': true,
+      }),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Push implements PushNotificationsService {
+  @override
+  Future<void> registerToken() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// P2-AUTH-05: `loginProvider` is keep-alive, so the details typed for one
+/// sign-in outlived it. After a logout the fields looked empty, but Sign In
+/// submitted the previous user's password.
 void main() {
-  group('loginProvider authenticated flag', () {
-    test('survives across reads — it is keep-alive, not autoDispose', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+  late _Repository repository;
+  late GoRouter router;
 
-      container.read(loginProvider.notifier).state =
-          const LoginState(isAuthenticated: true);
-
-      // No listeners, and the provider is still holding the flag. This is the
-      // property that made the bug possible; asserting it means a later switch
-      // to autoDispose does not silently make the reset calls dead code.
-      expect(container.read(loginProvider).isAuthenticated, isTrue);
-    });
-
-    test('clearAuthenticatedFlag drops the flag', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-
-      container.read(loginProvider.notifier).state =
-          const LoginState(isAuthenticated: true);
-
-      container.read(loginProvider.notifier).clearAuthenticatedFlag();
-
-      expect(container.read(loginProvider).isAuthenticated, isFalse);
-    });
-
-    test('clearAuthenticatedFlag keeps the typed workspace and username', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-
-      container.read(loginProvider.notifier).state = const LoginState(
-        isAuthenticated: true,
-        tenantCode: 'GATE100',
-        username: 'gatetest@pingforce.test',
-      );
-
-      container.read(loginProvider.notifier).clearAuthenticatedFlag();
-
-      // submitLogin() reads these off the state, but the visible text lives in
-      // the screen's own TextEditingControllers. Wiping the state (as a blanket
-      // ref.invalidate does) leaves a form that looks filled and submits an
-      // empty workspace code — the API rejects that as invalid credentials.
-      final state = container.read(loginProvider);
-      expect(state.isAuthenticated, isFalse);
-      expect(state.tenantCode, 'GATE100');
-      expect(state.username, 'gatetest@pingforce.test');
-    });
-
-    test('invalidate clears the flag but also loses the form contents', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-
-      container.read(loginProvider.notifier).state =
-          const LoginState(isAuthenticated: true, tenantCode: 'GATE100');
-
-      container.invalidate(loginProvider);
-
-      // Why clearAuthenticatedFlag exists rather than an invalidate call.
-      expect(container.read(loginProvider).isAuthenticated, isFalse);
-      expect(container.read(loginProvider).tenantCode, isEmpty);
-    });
-
-    test('a stale flag makes an edge-gated listener miss the second sign-in',
-        () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-
-      // Sign-in #1.
-      container.read(loginProvider.notifier).state =
-          const LoginState(isAuthenticated: true);
-
-      final edgeGatedNavigations = <String>[];
-      final flagNavigations = <String>[];
-      container.listen<LoginState>(loginProvider, (prev, next) {
-        if (next.isAuthenticated && prev?.isAuthenticated != true) {
-          edgeGatedNavigations.add('/home');
-        }
-        if (next.isAuthenticated) {
-          flagNavigations.add('/home');
-        }
-      });
-
-      // Forced password change lands the user back on login WITHOUT resetting
-      // the provider, then sign-in #2 succeeds.
-      container.read(loginProvider.notifier).state =
-          const LoginState(isAuthenticated: true, tenantCode: 'GATE100');
-
-      // The old edge check sees true => true and never navigates: the bug.
-      expect(edgeGatedNavigations, isEmpty);
-      // The shipped check navigates on the flag itself.
-      expect(flagNavigations, hasLength(1));
-    });
+  setUp(() async {
+    await sl.reset();
+    FlutterSecureStorage.setMockInitialValues({});
+    repository = _Repository();
+    sl.registerSingleton<FlutterSecureStorage>(const FlutterSecureStorage());
+    sl.registerSingleton<AuthRepository>(repository);
+    sl.registerSingleton<LoginCommand>(LoginCommand(repository));
+    sl.registerSingleton<PushNotificationsService>(_Push());
+    router = GoRouter(
+      initialLocation: '/auth/login',
+      routes: [
+        GoRoute(path: '/auth/login', builder: (_, _) => const LoginScreen()),
+        GoRoute(
+          path: '/home',
+          builder: (_, _) => const Scaffold(body: Text('HOME')),
+        ),
+      ],
+    );
   });
+  tearDown(() => sl.reset());
+
+  Future<void> signIn(WidgetTester tester) async {
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'TEST');
+    await tester.enterText(fields.at(1), 'staff@example.test');
+    await tester.enterText(fields.at(2), 'Quiet-River-4821');
+    await tester.pump();
+    await tapSignIn(tester);
+  }
+
+  testWidgets('after a logout, Sign In needs the details again', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await signIn(tester);
+    expect(find.text('HOME'), findsOneWidget);
+    expect(repository.logins, 1);
+    expect(container.read(loginProvider).password, isEmpty);
+
+    // Logout returns to the login screen.
+    router.go('/auth/login');
+    await tester.pumpAndSettle();
+    final state = container.read(loginProvider);
+    expect(state.tenantCode, isEmpty);
+    expect(state.username, isEmpty);
+    expect(state.isAuthenticated, isFalse);
+    await tapSignIn(tester);
+    expect(find.text('HOME'), findsNothing);
+    expect(repository.logins, 1);
+
+    // Typing them again works: a stale signed-in flag once blocked this.
+    await signIn(tester);
+    expect(find.text('HOME'), findsOneWidget);
+    expect(repository.logins, 2);
+  });
+
+  testWidgets('an invite link still fills in the workspace', (tester) async {
+    router.go('/auth/login?workspace=acme');
+    await tester.pumpWidget(
+      ProviderScope(child: MaterialApp.router(routerConfig: router)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ACME'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(LoginScreen)),
+    );
+    expect(container.read(loginProvider).tenantCode, 'ACME');
+  });
+}
+
+/// The button, not the screen title of the same name.
+Future<void> tapSignIn(WidgetTester tester) async {
+  final button = find.text('Sign In').last;
+  await tester.ensureVisible(button);
+  await tester.tap(button, warnIfMissed: false);
+  await tester.pumpAndSettle();
 }

@@ -30,21 +30,17 @@ class LoginNotifier extends Notifier<LoginState> {
     return const LoginState();
   }
 
-  /// Drops the authenticated flag while leaving the form contents alone.
+  /// Forgets the previous sign-in.
   ///
-  /// The notifier is keep-alive, so `isAuthenticated: true` from one sign-in
-  /// outlives the session that set it. Returning to the login screen with it
-  /// still set makes the next sign-in a `true => true` no-op, and the login
-  /// screen never navigates.
-  ///
-  /// Deliberately narrower than `ref.invalidate(loginProvider)`: the typed
-  /// workspace code and username live in this state, while the text fields have
-  /// their own controllers. Resetting the whole state empties `tenantCode`
-  /// without clearing the visible text, so the form looks filled but submits an
-  /// empty workspace — which the API rejects as invalid credentials.
-  void clearAuthenticatedFlag() {
-    if (!state.isAuthenticated) return;
-    state = state.copyWith(isAuthenticated: false);
+  /// The notifier is keep-alive, so what was typed outlives the session, while
+  /// the login screen comes back with empty text fields. Without this, Sign In
+  /// would submit the last user's details from a form that looks empty. A
+  /// stale `isAuthenticated` would also hide the next sign-in.
+  void resetForm() {
+    state = LoginState(
+      isBiometricAvailable: state.isBiometricAvailable,
+      isBiometricEnabled: state.isBiometricEnabled,
+    );
   }
 
   Future<void> _refreshBiometricState() async {
@@ -192,7 +188,12 @@ class LoginNotifier extends Notifier<LoginState> {
                 .write(key: 'biometric_enrolled', value: 'true');
           } catch (_) {}
         }
-        state = state.copyWith(isLoading: false, isAuthenticated: true);
+        // The password has done its job: do not keep it in memory.
+        state = state.copyWith(
+          password: '',
+          isLoading: false,
+          isAuthenticated: true,
+        );
       },
     );
   }

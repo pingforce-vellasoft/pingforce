@@ -7,7 +7,6 @@ import '../../../core/auth/auth_session.dart';
 import '../../../core/sync/sync_provider.dart';
 import '../../../injection_container.dart';
 import '../domain/repositories/auth_repository.dart';
-import 'auth_notifier.dart';
 import 'auth_state.dart';
 
 /// Changes the signed-in user's password: from Profile, or [forced] for an
@@ -82,12 +81,6 @@ class _ChangePasswordScreenState
         // send the user back to a clean login.
         await AuthSession.instance.signOut(sl<FlutterSecureStorage>());
         if (!mounted) return;
-        // The login notifier is keep-alive, so it still holds
-        // isAuthenticated: true from the sign-in that landed here, which would
-        // make the next sign-in a true => true no-op. Clear just that flag —
-        // invalidating the provider would also wipe the workspace code the user
-        // typed, which the login screen's text controllers would keep showing.
-        ref.read(loginProvider.notifier).clearAuthenticatedFlag();
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(
             content: Text('Password changed. Sign in with the new one.'),
