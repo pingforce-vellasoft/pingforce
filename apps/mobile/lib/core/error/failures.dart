@@ -31,6 +31,15 @@ class PasswordRefusedFailure extends Failure {
   List<Object> get props => [message, reused];
 }
 
+/// Too many wrong passwords. [message] says how long to wait.
+class AccountLockedFailure extends Failure {
+  const AccountLockedFailure(super.message);
+}
+
+class TooManyRequestsFailure extends Failure {
+  const TooManyRequestsFailure(super.message);
+}
+
 class CacheFailure extends Failure {
   const CacheFailure(super.message);
 }

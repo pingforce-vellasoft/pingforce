@@ -43,14 +43,31 @@ describe('PasswordPolicyService — lockout', () => {
     ).toBe(true);
   });
 
-  it('assertNotLocked throws PWD-006 when locked', () => {
+  it.each([
+    [30 * 60_000, '30 minutes.'],
+    [27 * 60_000 + 1, '28 minutes.'],
+    [60_000, '1 minute.'],
+    [1, '1 minute.'],
+  ])('a lock with %i ms left says to try again in %s', (left, text) => {
     const { service } = makeService();
+    const now = new Date();
+    const refuse = () =>
+      service.assertNotLocked(
+        { id: 'u', lockedUntil: new Date(now.getTime() + left) },
+        now,
+      );
+    expect(refuse).toThrow(ForbiddenException);
+    expect(refuse).toThrow(
+      `Your account is locked because of too many wrong passwords. Try again in ${text}`,
+    );
+  });
+
+  it('lets the user in once the lock is over', () => {
+    const { service } = makeService();
+    const now = new Date();
     expect(() =>
-      service.assertNotLocked({
-        id: 'u',
-        lockedUntil: new Date(Date.now() + 60_000),
-      }),
-    ).toThrow(ForbiddenException);
+      service.assertNotLocked({ id: 'u', lockedUntil: now }, now),
+    ).not.toThrow();
   });
 
   it('below threshold: increments only, no lock, no audit', async () => {

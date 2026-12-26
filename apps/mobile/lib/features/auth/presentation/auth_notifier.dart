@@ -161,7 +161,8 @@ class LoginNotifier extends Notifier<LoginState> {
       (failure) {
         state = state.copyWith(
           isLoading: false,
-          authError: _classifyAuthError(failure.message),
+          authError: _authErrorOf(failure),
+          authErrorDetail: failure.message,
         );
       },
       (user) async {
@@ -243,24 +244,13 @@ class LoginNotifier extends Notifier<LoginState> {
       RegExp(r'^[\w.+-]+@[\w-]+\.[a-z]{2,}$', caseSensitive: false)
           .hasMatch(s);
 
-  AuthErrorCode _classifyAuthError(String raw) {
-    if (raw.contains('401') || raw.contains('invalid_credentials')) {
-      return AuthErrorCode.invalidCredentials;
-    }
-    if (raw.contains('423') || raw.contains('locked')) {
-      return AuthErrorCode.accountLocked;
-    }
-    if (raw.contains('403') || raw.contains('disabled')) {
-      return AuthErrorCode.accountDisabled;
-    }
-    if (raw.contains('mfa') || raw.contains('otp_required')) {
-      return AuthErrorCode.mfaRequired;
-    }
-    if (raw.contains('SocketException') || raw.contains('Timeout')) {
-      return AuthErrorCode.networkError;
-    }
-    return AuthErrorCode.serverError;
-  }
+  AuthErrorCode _authErrorOf(Failure failure) => switch (failure) {
+        CredentialFailure() => AuthErrorCode.invalidCredentials,
+        AccountLockedFailure() => AuthErrorCode.accountLocked,
+        TooManyRequestsFailure() => AuthErrorCode.tooManyAttempts,
+        NetworkFailure() => AuthErrorCode.networkError,
+        _ => AuthErrorCode.serverError,
+      };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

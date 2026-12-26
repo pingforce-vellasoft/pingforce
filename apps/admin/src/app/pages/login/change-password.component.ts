@@ -171,8 +171,12 @@ export class ChangePasswordComponent {
       next: () => this.router.navigate(['/login']),
       error: (err) => {
         this.isLoading = false;
+        const message = err?.error?.message;
+        // The rule codes (PWD-001) are for developers.
         this.errorMessage =
-          err?.error?.message ?? 'Could not change password. Try again.';
+          typeof message === 'string' && message
+            ? message.replace(/^PWD-\d+: /, '')
+            : 'Could not change password. Try again.';
       },
     });
   }

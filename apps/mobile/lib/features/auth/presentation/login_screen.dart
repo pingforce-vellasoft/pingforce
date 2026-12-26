@@ -271,6 +271,7 @@ class _LoginForm extends StatelessWidget {
         if (loginState.hasBanner) ...[
           AuthErrorBanner(
             code: loginState.authError,
+            message: loginState.authErrorText,
             shakeAnim: shakeAnim,
             onDismiss: onDismissError,
           ),

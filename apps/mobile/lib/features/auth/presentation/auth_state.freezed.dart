@@ -35,6 +35,7 @@ mixin _$LoginState {
       throw _privateConstructorUsedError; // Auth error banner (AUTH-001 to AUTH-008)
   AuthErrorCode get authError =>
       throw _privateConstructorUsedError; // Tenant branding (revealed after step 1 resolves)
+  String? get authErrorDetail => throw _privateConstructorUsedError;
   String? get resolvedTenantName => throw _privateConstructorUsedError;
   String? get resolvedTenantLogoUrl => throw _privateConstructorUsedError;
 
@@ -67,6 +68,7 @@ abstract class $LoginStateCopyWith<$Res> {
     String? usernameError,
     String? passwordError,
     AuthErrorCode authError,
+    String? authErrorDetail,
     String? resolvedTenantName,
     String? resolvedTenantLogoUrl,
   });
@@ -101,6 +103,7 @@ class _$LoginStateCopyWithImpl<$Res, $Val extends LoginState>
     Object? usernameError = freezed,
     Object? passwordError = freezed,
     Object? authError = null,
+    Object? authErrorDetail = freezed,
     Object? resolvedTenantName = freezed,
     Object? resolvedTenantLogoUrl = freezed,
   }) {
@@ -162,6 +165,10 @@ class _$LoginStateCopyWithImpl<$Res, $Val extends LoginState>
                 ? _value.authError
                 : authError // ignore: cast_nullable_to_non_nullable
                       as AuthErrorCode,
+            authErrorDetail: freezed == authErrorDetail
+                ? _value.authErrorDetail
+                : authErrorDetail // ignore: cast_nullable_to_non_nullable
+                      as String?,
             resolvedTenantName: freezed == resolvedTenantName
                 ? _value.resolvedTenantName
                 : resolvedTenantName // ignore: cast_nullable_to_non_nullable
@@ -200,6 +207,7 @@ abstract class _$$LoginStateImplCopyWith<$Res>
     String? usernameError,
     String? passwordError,
     AuthErrorCode authError,
+    String? authErrorDetail,
     String? resolvedTenantName,
     String? resolvedTenantLogoUrl,
   });
@@ -233,6 +241,7 @@ class __$$LoginStateImplCopyWithImpl<$Res>
     Object? usernameError = freezed,
     Object? passwordError = freezed,
     Object? authError = null,
+    Object? authErrorDetail = freezed,
     Object? resolvedTenantName = freezed,
     Object? resolvedTenantLogoUrl = freezed,
   }) {
@@ -294,6 +303,10 @@ class __$$LoginStateImplCopyWithImpl<$Res>
             ? _value.authError
             : authError // ignore: cast_nullable_to_non_nullable
                   as AuthErrorCode,
+        authErrorDetail: freezed == authErrorDetail
+            ? _value.authErrorDetail
+            : authErrorDetail // ignore: cast_nullable_to_non_nullable
+                  as String?,
         resolvedTenantName: freezed == resolvedTenantName
             ? _value.resolvedTenantName
             : resolvedTenantName // ignore: cast_nullable_to_non_nullable
@@ -325,6 +338,7 @@ class _$LoginStateImpl extends _LoginState {
     this.usernameError,
     this.passwordError,
     this.authError = AuthErrorCode.none,
+    this.authErrorDetail,
     this.resolvedTenantName,
     this.resolvedTenantLogoUrl,
   }) : super._();
@@ -373,13 +387,15 @@ class _$LoginStateImpl extends _LoginState {
   final AuthErrorCode authError;
   // Tenant branding (revealed after step 1 resolves)
   @override
+  final String? authErrorDetail;
+  @override
   final String? resolvedTenantName;
   @override
   final String? resolvedTenantLogoUrl;
 
   @override
   String toString() {
-    return 'LoginState(step: $step, tenantCode: $tenantCode, username: $username, password: $password, isPasswordVisible: $isPasswordVisible, rememberDevice: $rememberDevice, isLoading: $isLoading, isAuthenticated: $isAuthenticated, isBiometricAvailable: $isBiometricAvailable, isBiometricEnabled: $isBiometricEnabled, tenantCodeError: $tenantCodeError, usernameError: $usernameError, passwordError: $passwordError, authError: $authError, resolvedTenantName: $resolvedTenantName, resolvedTenantLogoUrl: $resolvedTenantLogoUrl)';
+    return 'LoginState(step: $step, tenantCode: $tenantCode, username: $username, password: $password, isPasswordVisible: $isPasswordVisible, rememberDevice: $rememberDevice, isLoading: $isLoading, isAuthenticated: $isAuthenticated, isBiometricAvailable: $isBiometricAvailable, isBiometricEnabled: $isBiometricEnabled, tenantCodeError: $tenantCodeError, usernameError: $usernameError, passwordError: $passwordError, authError: $authError, authErrorDetail: $authErrorDetail, resolvedTenantName: $resolvedTenantName, resolvedTenantLogoUrl: $resolvedTenantLogoUrl)';
   }
 
   @override
@@ -414,6 +430,8 @@ class _$LoginStateImpl extends _LoginState {
                 other.passwordError == passwordError) &&
             (identical(other.authError, authError) ||
                 other.authError == authError) &&
+            (identical(other.authErrorDetail, authErrorDetail) ||
+                other.authErrorDetail == authErrorDetail) &&
             (identical(other.resolvedTenantName, resolvedTenantName) ||
                 other.resolvedTenantName == resolvedTenantName) &&
             (identical(other.resolvedTenantLogoUrl, resolvedTenantLogoUrl) ||
@@ -437,6 +455,7 @@ class _$LoginStateImpl extends _LoginState {
     usernameError,
     passwordError,
     authError,
+    authErrorDetail,
     resolvedTenantName,
     resolvedTenantLogoUrl,
   );
@@ -466,6 +485,7 @@ abstract class _LoginState extends LoginState {
     final String? usernameError,
     final String? passwordError,
     final AuthErrorCode authError,
+    final String? authErrorDetail,
     final String? resolvedTenantName,
     final String? resolvedTenantLogoUrl,
   }) = _$LoginStateImpl;
@@ -499,6 +519,8 @@ abstract class _LoginState extends LoginState {
   String? get passwordError; // Auth error banner (AUTH-001 to AUTH-008)
   @override
   AuthErrorCode get authError; // Tenant branding (revealed after step 1 resolves)
+  @override
+  String? get authErrorDetail;
   @override
   String? get resolvedTenantName;
   @override
