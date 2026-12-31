@@ -30,10 +30,10 @@ import {
   FaultStatus,
   faultCustomerName,
 } from '../../../core/services/fault.service';
-import { AuthService } from '../../../core/auth/auth.service';
 import { FaultCreateDialogComponent } from './fault-create-dialog.component';
 import { FaultStatusDialogComponent } from './fault-status-dialog.component';
 import { FaultAssignDialogComponent } from './fault-assign-dialog.component';
+import { AuthService } from '../../../core/auth/auth.service';
 
 /** Named queues an operator switches between; each maps to a filter preset. */
 type SavedView = 'ALL' | 'MY_QUEUE' | 'BREACHED' | 'UNASSIGNED';
@@ -77,9 +77,11 @@ const OPEN_STATES: FaultStatus[] = [
             Customer issues, SLA tracking, assignment and escalation
           </p>
         </div>
-        <button mat-flat-button color="primary" (click)="openCreate()">
-          <mat-icon>add</mat-icon> New Fault
-        </button>
+        @if (auth.can('FAULTS:CREATE')) {
+          <button mat-flat-button color="primary" (click)="openCreate()">
+            <mat-icon>add</mat-icon> New Fault
+          </button>
+        }
       </div>
 
       <div class="stat-strip">
@@ -256,31 +258,37 @@ const OPEN_STATES: FaultStatus[] = [
                 <button mat-menu-item (click)="open(row)">
                   <mat-icon>open_in_new</mat-icon> Open
                 </button>
-                <button
-                  mat-menu-item
-                  (click)="openAssign(row)"
-                  [disabled]="
-                    row.status === 'CLOSED' || row.status === 'RESOLVED'
-                  "
-                >
-                  <mat-icon>person_add</mat-icon> Assign
-                </button>
-                <button
-                  mat-menu-item
-                  (click)="openStatus(row)"
-                  [disabled]="row.status === 'CLOSED'"
-                >
-                  <mat-icon>swap_horiz</mat-icon> Change status
-                </button>
-                <button
-                  mat-menu-item
-                  (click)="escalate(row)"
-                  [disabled]="
-                    row.status === 'CLOSED' || row.status === 'RESOLVED'
-                  "
-                >
-                  <mat-icon>priority_high</mat-icon> Escalate
-                </button>
+                @if (auth.can('FAULTS:ASSIGN')) {
+                  <button
+                    mat-menu-item
+                    (click)="openAssign(row)"
+                    [disabled]="
+                      row.status === 'CLOSED' || row.status === 'RESOLVED'
+                    "
+                  >
+                    <mat-icon>person_add</mat-icon> Assign
+                  </button>
+                }
+                @if (auth.can('FAULTS:UPDATE')) {
+                  <button
+                    mat-menu-item
+                    (click)="openStatus(row)"
+                    [disabled]="row.status === 'CLOSED'"
+                  >
+                    <mat-icon>swap_horiz</mat-icon> Change status
+                  </button>
+                }
+                @if (auth.can('FAULTS:ESCALATE')) {
+                  <button
+                    mat-menu-item
+                    (click)="escalate(row)"
+                    [disabled]="
+                      row.status === 'CLOSED' || row.status === 'RESOLVED'
+                    "
+                  >
+                    <mat-icon>priority_high</mat-icon> Escalate
+                  </button>
+                }
               </mat-menu>
             </td>
           </ng-container>
@@ -546,11 +554,11 @@ const OPEN_STATES: FaultStatus[] = [
   ],
 })
 export class FaultListComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly faultService = inject(FaultService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly statusControl = new FormControl('', { nonNullable: true });

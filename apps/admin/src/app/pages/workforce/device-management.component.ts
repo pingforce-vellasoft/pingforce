@@ -17,6 +17,7 @@ import {
   DevicesService,
   EmployeeDevice,
 } from '../../core/services/devices.service';
+import { AuthService } from '../../core/auth/auth.service';
 
 /**
  * Tenant device inventory (DeviceManagement.md §11).
@@ -126,14 +127,16 @@ import {
             <ng-container matColumnDef="actions">
               <th mat-header-cell *matHeaderCellDef>Actions</th>
               <td mat-cell *matCellDef="let row">
-                <button
-                  mat-button
-                  color="warn"
-                  [disabled]="!row.isTrusted || busyId() === row.id"
-                  (click)="revoke(row)"
-                >
-                  Revoke
-                </button>
+                @if (auth.can('DEVICES:APPROVE')) {
+                  <button
+                    mat-button
+                    color="warn"
+                    [disabled]="!row.isTrusted || busyId() === row.id"
+                    (click)="revoke(row)"
+                  >
+                    Revoke
+                  </button>
+                }
               </td>
             </ng-container>
 
@@ -154,6 +157,7 @@ import {
   `,
 })
 export class DeviceManagementComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly devicesService = inject(DevicesService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);

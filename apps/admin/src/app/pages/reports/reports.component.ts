@@ -14,6 +14,7 @@ import {
   FaultsReport,
   LeadsReport,
 } from '../../core/services/reports.service';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-reports',
@@ -81,9 +82,11 @@ import {
       <mat-tab-group>
         <mat-tab label="Attendance">
           <div class="tab-toolbar">
-            <button mat-stroked-button (click)="export('attendance')">
-              <mat-icon>download</mat-icon> Export CSV
-            </button>
+            @if (auth.can('REPORTS:EXPORT')) {
+              <button mat-stroked-button (click)="export('attendance')">
+                <mat-icon>download</mat-icon> Export CSV
+              </button>
+            }
           </div>
           <table mat-table [dataSource]="attendanceRows()">
             <ng-container matColumnDef="employee">
@@ -119,9 +122,11 @@ import {
 
         <mat-tab label="Visits">
           <div class="tab-toolbar">
-            <button mat-stroked-button (click)="export('visits')">
-              <mat-icon>download</mat-icon> Export CSV
-            </button>
+            @if (auth.can('REPORTS:EXPORT')) {
+              <button mat-stroked-button (click)="export('visits')">
+                <mat-icon>download</mat-icon> Export CSV
+              </button>
+            }
           </div>
           @if (visitsReport(); as report) {
             <div class="summary-grid">
@@ -157,9 +162,11 @@ import {
 
         <mat-tab label="Faults">
           <div class="tab-toolbar">
-            <button mat-stroked-button (click)="export('faults')">
-              <mat-icon>download</mat-icon> Export CSV
-            </button>
+            @if (auth.can('REPORTS:EXPORT')) {
+              <button mat-stroked-button (click)="export('faults')">
+                <mat-icon>download</mat-icon> Export CSV
+              </button>
+            }
           </div>
           @if (faultsReport(); as report) {
             <div class="summary-grid">
@@ -192,9 +199,11 @@ import {
 
         <mat-tab label="Leads">
           <div class="tab-toolbar">
-            <button mat-stroked-button (click)="export('leads')">
-              <mat-icon>download</mat-icon> Export CSV
-            </button>
+            @if (auth.can('REPORTS:EXPORT')) {
+              <button mat-stroked-button (click)="export('leads')">
+                <mat-icon>download</mat-icon> Export CSV
+              </button>
+            }
           </div>
           @if (leadsReport(); as report) {
             <div class="summary-grid">
@@ -337,6 +346,7 @@ import {
   ],
 })
 export class ReportsComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private reportsService = inject(ReportsApiService);
   private snackBar = inject(MatSnackBar);
 

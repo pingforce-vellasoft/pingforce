@@ -10,6 +10,7 @@ export default defineConfig({
       'apps/admin/src/app/pages/workforce/attendance-log-row.spec.ts',
       'apps/admin/src/app/pages/dashboard/dashboard-kpis.spec.ts',
       'apps/admin/src/app/core/services/portal-messages.spec.ts',
+      'apps/admin/src/app/core/auth/page-access.spec.ts',
     ],
     maxWorkers: 1,
     fileParallelism: false,

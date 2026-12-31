@@ -127,6 +127,51 @@ export class VisitsService {
       'READ',
       'READ_OWN',
     ]);
+    await this.assertMatches(tenantId, id, scopeWhere);
+  }
+
+  /**
+   * The same check for office actions: a TEAM manager may only change visits
+   * of the team, and only hand them to someone in it. Field actions
+   * (start, complete, …) are limited to the assignee instead.
+   */
+  private async assertCanManage(
+    tenantId: string,
+    actor: CurrentUserContext,
+    action: 'ASSIGN' | 'UPDATE' | 'APPROVE' | 'DELETE',
+    id: string,
+  ): Promise<void> {
+    const scopeWhere = await this.visitScopeWhere(tenantId, actor.userId, [
+      action,
+    ]);
+    await this.assertMatches(tenantId, id, scopeWhere);
+  }
+
+  private async assertEmployeeInScope(
+    tenantId: string,
+    actor: CurrentUserContext,
+    action: 'CREATE' | 'ASSIGN',
+    employeeId: string,
+  ): Promise<void> {
+    const scope = await this.rbacService.resolveScopeIds(
+      tenantId,
+      actor.userId,
+      'VISITS',
+      [action],
+    );
+    if (
+      scope.kind !== 'ALL' &&
+      !(scope.kind === 'IDS' && scope.employeeIds.includes(employeeId))
+    ) {
+      throw new ForbiddenException('This employee is not in your team');
+    }
+  }
+
+  private async assertMatches(
+    tenantId: string,
+    id: string,
+    scopeWhere: Record<string, unknown> | null,
+  ): Promise<void> {
     const visible =
       scopeWhere !== null &&
       (await this.prisma.visit.findFirst({
@@ -218,6 +263,13 @@ export class VisitsService {
     dto: CreateVisitDto,
   ) {
     await this.validateReferences(tenantId, dto);
+    if (dto.employeeId)
+      await this.assertEmployeeInScope(
+        tenantId,
+        actor,
+        'CREATE',
+        dto.employeeId,
+      );
 
     const status = dto.employeeId ? VisitState.ASSIGNED : VisitState.PLANNED;
 
@@ -275,6 +327,7 @@ export class VisitsService {
     actor: CurrentUserContext,
     dto: UpdateVisitDto,
   ) {
+    await this.assertCanManage(tenantId, actor, 'UPDATE', id);
     const visit = await this.getVisitOrThrow(tenantId, id);
     const state = resolveState(visit.status);
     if (READ_ONLY_STATES.includes(state)) {
@@ -315,7 +368,12 @@ export class VisitsService {
     });
   }
 
-  async remove(tenantId: string, id: string): Promise<{ id: string }> {
+  async remove(
+    tenantId: string,
+    id: string,
+    actor: CurrentUserContext,
+  ): Promise<{ id: string }> {
+    await this.assertCanManage(tenantId, actor, 'DELETE', id);
     await this.getVisitOrThrow(tenantId, id);
     await this.prisma.visit.delete({
       where: { id_tenantId: { id, tenantId } },
@@ -340,6 +398,8 @@ export class VisitsService {
         'Employee not found or does not belong to this tenant',
       );
     }
+    await this.assertCanManage(tenantId, actor, 'ASSIGN', id);
+    await this.assertEmployeeInScope(tenantId, actor, 'ASSIGN', dto.employeeId);
     return this.transition(tenantId, id, actor, VisitState.ASSIGNED, {
       notes: dto.notes,
       extraData: { employeeId: dto.employeeId },
@@ -425,6 +485,7 @@ export class VisitsService {
     actor: CurrentUserContext,
     dto: VisitActionDto,
   ) {
+    await this.assertCanManage(tenantId, actor, 'UPDATE', id);
     return this.transition(tenantId, id, actor, VisitState.CANCELLED, dto);
   }
 
@@ -446,6 +507,7 @@ export class VisitsService {
     actor: CurrentUserContext,
     dto: VisitActionDto,
   ) {
+    await this.assertCanManage(tenantId, actor, 'APPROVE', id);
     return this.transition(tenantId, id, actor, VisitState.APPROVED, dto);
   }
 
@@ -455,6 +517,7 @@ export class VisitsService {
     actor: CurrentUserContext,
     dto: VisitActionDto,
   ) {
+    await this.assertCanManage(tenantId, actor, 'APPROVE', id);
     return this.transition(tenantId, id, actor, VisitState.CLOSED, dto);
   }
 
@@ -464,6 +527,7 @@ export class VisitsService {
     actor: CurrentUserContext,
     dto: VisitActionDto,
   ) {
+    await this.assertCanManage(tenantId, actor, 'APPROVE', id);
     return this.transition(tenantId, id, actor, VisitState.STARTED, {
       ...dto,
       extraData: { outcome: null, actualEndAt: null },

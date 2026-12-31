@@ -76,6 +76,17 @@ export class NetworkFeatureGuard implements CanActivate {
     return true;
   }
 
+  /** The same rules as canActivate, for telling the portal what to show. */
+  async accessLevelFor(user: {
+    tenantId: string;
+    roleCode?: string;
+  }): Promise<NetworkAccessConfig['employeeAccess']> {
+    const config = await this.getAccessConfig(user.tenantId);
+    if (!config.enabled) return 'NONE';
+    if (ADMIN_ROLE_CODES.includes(user.roleCode ?? '')) return 'FULL';
+    return config.employeeAccess;
+  }
+
   async getAccessConfig(tenantId: string): Promise<NetworkAccessConfig> {
     const cacheKey = `network_access_${tenantId}`;
     const cached = await this.cacheManager.get<NetworkAccessConfig>(cacheKey);

@@ -9,6 +9,7 @@ import { RbacService, Role } from '../../core/services/rbac.service';
 import { RbacPermissionsDialogComponent } from './rbac-permissions-dialog.component';
 import { RbacCreateRoleDialogComponent } from './rbac-create-role-dialog.component';
 import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-rbac-roles',
@@ -30,14 +31,16 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
       </div>
 
       <div class="actions-bar">
-        <button
-          mat-flat-button
-          color="primary"
-          class="create-btn"
-          (click)="openCreateRoleDialog()"
-        >
-          <mat-icon>add</mat-icon> Create Role
-        </button>
+        @if (auth.can('ROLES:CREATE')) {
+          <button
+            mat-flat-button
+            color="primary"
+            class="create-btn"
+            (click)="openCreateRoleDialog()"
+          >
+            <mat-icon>add</mat-icon> Create Role
+          </button>
+        }
       </div>
 
       <div class="table-container">
@@ -76,32 +79,38 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
             <td mat-cell *matCellDef="let element" class="action-cell">
               <div class="actions-wrapper">
                 @if (!element.isSystem) {
+                  @if (auth.can('ROLES:UPDATE')) {
+                    <button
+                      mat-icon-button
+                      class="action-btn"
+                      (click)="editRole(element)"
+                      title="Edit Role"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                  }
+                }
+                @if (auth.can('ROLES:UPDATE')) {
                   <button
                     mat-icon-button
                     class="action-btn"
-                    (click)="editRole(element)"
-                    title="Edit Role"
+                    (click)="openPermissionsDialog(element)"
+                    title="Manage Permissions"
                   >
-                    <mat-icon>edit</mat-icon>
+                    <mat-icon>security</mat-icon>
                   </button>
                 }
-                <button
-                  mat-icon-button
-                  class="action-btn"
-                  (click)="openPermissionsDialog(element)"
-                  title="Manage Permissions"
-                >
-                  <mat-icon>security</mat-icon>
-                </button>
                 @if (!element.isSystem) {
-                  <button
-                    mat-icon-button
-                    class="action-btn delete-btn"
-                    (click)="deleteRole(element)"
-                    title="Delete Role"
-                  >
-                    <mat-icon>delete</mat-icon>
-                  </button>
+                  @if (auth.can('ROLES:DELETE')) {
+                    <button
+                      mat-icon-button
+                      class="action-btn delete-btn"
+                      (click)="deleteRole(element)"
+                      title="Delete Role"
+                    >
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  }
                 }
               </div>
             </td>
@@ -265,6 +274,7 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
   ],
 })
 export class RbacRolesComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private rbacService = inject(RbacService);
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);

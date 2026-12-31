@@ -7,6 +7,7 @@ import {
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, vi } from 'vitest';
+import { AuthService } from '../../core/auth/auth.service';
 import { EmployeeDetailsService } from './employee-details.service';
 
 const annual = { id: 'lt-a', name: 'Annual', code: 'AL' };
@@ -20,7 +21,7 @@ const annualBalance = {
   availableDays: 9,
 };
 
-function setup() {
+function setup(seesLeave = true) {
   const http = {
     get: vi.fn((url: string) =>
       of(
@@ -34,7 +35,10 @@ function setup() {
     put: vi.fn(),
   };
   const injector = createEnvironmentInjector(
-    [{ provide: HttpClient, useValue: http }],
+    [
+      { provide: HttpClient, useValue: http },
+      { provide: AuthService, useValue: { can: () => seesLeave } },
+    ],
     null as unknown as EnvironmentInjector,
   );
   const service = runInInjectionContext(
@@ -59,6 +63,14 @@ describe('Employee details page service', () => {
       { type: sick, balance: null },
     ]);
     expect(service.totalAvailable()).toBe(9);
+    injector.destroy();
+  });
+
+  it('still shows the employee to a role without leave access', () => {
+    const { service, http, injector } = setup(false);
+    service.load('e1');
+    expect(service.employee()?.firstName).toBe('Asha');
+    expect(http.get).toHaveBeenCalledTimes(1);
     injector.destroy();
   });
 

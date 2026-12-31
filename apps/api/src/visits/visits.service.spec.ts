@@ -57,7 +57,9 @@ function makeService() {
     fn(prisma),
   );
   const eventBus = { publish: jest.fn() };
-  const rbac = { resolveScopeIds: jest.fn() };
+  const rbac = {
+    resolveScopeIds: jest.fn().mockResolvedValue({ kind: 'ALL' }),
+  };
   const service = new VisitsService(
     prisma as unknown as ConstructorParameters<typeof VisitsService>[0],
     eventBus as unknown as ConstructorParameters<typeof VisitsService>[1],
@@ -413,5 +415,45 @@ describe('VisitsService — transitions', () => {
       service.assign(T, 'v1', ACTOR, { employeeId: 'emp-x' } as never),
     ).rejects.toThrow(BadRequestException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('VisitsService — team limits on office actions', () => {
+  const TEAM = { kind: 'IDS', employeeIds: ['emp-1'], userIds: ['user-1'] };
+
+  it.each(['approve', 'close', 'reopen', 'cancel'] as const)(
+    '%s answers 404 for a visit of another team',
+    async (action) => {
+      const { service, prisma, rbac } = makeService();
+      rbac.resolveScopeIds.mockResolvedValue(TEAM);
+      prisma.visit.findFirst.mockResolvedValue(null);
+      await expect(service[action](T, 'v1', ACTOR, {})).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.visit.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ OR: expect.any(Array) }),
+        }),
+      );
+      expect(prisma.visit.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a team visit goes only to someone in the team', async () => {
+    const { service, prisma, rbac } = makeService();
+    rbac.resolveScopeIds.mockResolvedValue(TEAM);
+    prisma.visit.findFirst.mockResolvedValue(visitRow());
+    prisma.employee.findFirst.mockResolvedValue({ id: 'emp-2' });
+    await expect(
+      service.assign(T, 'v1', ACTOR, { employeeId: 'emp-2' } as never),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.create(T, ACTOR, {
+        employeeId: 'emp-2',
+        purpose: 'x',
+        plannedStartAt: '2026-01-01',
+      } as never),
+    ).rejects.toThrow(ForbiddenException);
+    expect(prisma.visit.create).not.toHaveBeenCalled();
   });
 });

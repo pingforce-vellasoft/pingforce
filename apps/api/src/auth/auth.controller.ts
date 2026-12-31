@@ -39,6 +39,7 @@ import { OtpService } from './otp.service';
 import { RequestOtpDto, VerifyOtpDto } from './dto/otp.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { LoginHistoryService } from './login-history.service';
+import { AccessProfileService } from './access-profile.service';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -50,6 +51,7 @@ export class AuthController {
     private readonly otpService: OtpService,
     private readonly notifications: NotificationsService,
     private readonly loginHistoryService: LoginHistoryService,
+    private readonly accessProfile: AccessProfileService,
   ) {}
 
   @ApiOperation({ summary: 'Login user' })
@@ -340,8 +342,12 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Unauthorized.' })
   @UseGuards(JwtAuthGuard, StaffUserGuard)
   @Get('me')
-  getProfile(@Request() req: any) {
-    return req.user;
+  async getProfile(@Request() req: any) {
+    if (req.user.tenantId === 'SYSTEM') return req.user;
+    return {
+      ...req.user,
+      permissions: await this.accessProfile.permissionsFor(req.user),
+    };
   }
 
   @ApiBearerAuth()

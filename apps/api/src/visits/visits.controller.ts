@@ -122,8 +122,12 @@ export class VisitsController {
 
   @Delete(':id')
   @RequirePermission('VISITS', 'DELETE')
-  remove(@CurrentTenant() tenantId: string, @Param('id') id: string) {
-    return this.visitsService.remove(tenantId, id);
+  remove(
+    @CurrentTenant() tenantId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: CurrentUserContext,
+  ) {
+    return this.visitsService.remove(tenantId, id, user);
   }
 
   // ------------------------------------------------------------ lifecycle

@@ -16,6 +16,7 @@ import {
   Lead,
   PipelineStage,
 } from '../../core/services/crm-support.service';
+import { AuthService } from '../../core/auth/auth.service';
 
 /** Column id for leads that have no stage yet. */
 const UNSTAGED = '__unstaged__';
@@ -53,13 +54,15 @@ interface BoardColumn {
         <p>Drag a lead to another stage, or use its menu to move it.</p>
       </div>
       <div class="header-actions">
-        <button
-          mat-stroked-button
-          (click)="manageStages()"
-          [disabled]="loading()"
-        >
-          <mat-icon>view_column</mat-icon> Manage stages
-        </button>
+        @if (auth.can('LEADS:UPDATE')) {
+          <button
+            mat-stroked-button
+            (click)="manageStages()"
+            [disabled]="loading()"
+          >
+            <mat-icon>view_column</mat-icon> Manage stages
+          </button>
+        }
         <button mat-stroked-button (click)="reload()" [disabled]="loading()">
           <mat-icon>refresh</mat-icon> Refresh
         </button>
@@ -91,22 +94,26 @@ interface BoardColumn {
                 class="lead-card"
                 cdkDrag
                 [cdkDragData]="lead"
-                [cdkDragDisabled]="pendingLeadId() === lead.id"
+                [cdkDragDisabled]="
+                  pendingLeadId() === lead.id || !auth.can('LEADS:UPDATE')
+                "
                 [class.pending]="pendingLeadId() === lead.id"
               >
                 <div class="card-top">
                   <div class="lead-name">
                     {{ lead.firstName }} {{ lead.lastName || '' }}
                   </div>
-                  <button
-                    mat-icon-button
-                    class="move-btn"
-                    [matMenuTriggerFor]="moveMenu"
-                    [attr.aria-label]="'Move ' + lead.firstName"
-                    [disabled]="pendingLeadId() === lead.id"
-                  >
-                    <mat-icon>more_vert</mat-icon>
-                  </button>
+                  @if (auth.can('LEADS:UPDATE')) {
+                    <button
+                      mat-icon-button
+                      class="move-btn"
+                      [matMenuTriggerFor]="moveMenu"
+                      [attr.aria-label]="'Move ' + lead.firstName"
+                      [disabled]="pendingLeadId() === lead.id"
+                    >
+                      <mat-icon>more_vert</mat-icon>
+                    </button>
+                  }
                   <mat-menu #moveMenu="matMenu">
                     @for (target of stages(); track target.id) {
                       @if (target.id !== column.id) {
@@ -278,6 +285,7 @@ interface BoardColumn {
   ],
 })
 export class LeadsComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private crmService = inject(CrmSupportService);
   private snackBar = inject(MatSnackBar);
   private dialog = inject(MatDialog);

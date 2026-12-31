@@ -6,6 +6,7 @@ import {
   notOnboardedGuard,
 } from './core/auth/onboarding.guard';
 import { roleGuard } from './core/guards/role.guard';
+import { PAGE_PERMISSIONS } from './core/auth/page-access';
 
 export const appRoutes: Route[] = [
   {
@@ -70,7 +71,7 @@ export const appRoutes: Route[] = [
       {
         path: 'crm/leads',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['crm/leads'] },
         loadComponent: () =>
           import('./pages/crm-support/leads.component').then(
             (m) => m.LeadsComponent,
@@ -85,7 +86,7 @@ export const appRoutes: Route[] = [
       {
         path: 'crm/faults',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['crm/faults'] },
         loadComponent: () =>
           import('./pages/crm-support/faults/fault-list.component').then(
             (m) => m.FaultListComponent,
@@ -94,7 +95,7 @@ export const appRoutes: Route[] = [
       {
         path: 'crm/faults/sla-policies',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['crm/faults/sla-policies'] },
         loadComponent: () =>
           import('./pages/crm-support/faults/sla-policy.component').then(
             (m) => m.SlaPolicyComponent,
@@ -103,7 +104,7 @@ export const appRoutes: Route[] = [
       {
         path: 'crm/faults/:id',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['crm/faults'] },
         loadComponent: () =>
           import('./pages/crm-support/faults/fault-detail.component').then(
             (m) => m.FaultDetailComponent,
@@ -112,7 +113,7 @@ export const appRoutes: Route[] = [
       {
         path: 'workforce/employees',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['workforce/employees'] },
         loadComponent: () =>
           import('./pages/workforce/employees.component').then(
             (m) => m.EmployeesComponent,
@@ -121,7 +122,7 @@ export const appRoutes: Route[] = [
       {
         path: 'customers',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS.customers },
         loadComponent: () =>
           import('./pages/customers/customers.component').then(
             (m) => m.CustomersComponent,
@@ -130,7 +131,7 @@ export const appRoutes: Route[] = [
       {
         path: 'workforce/attendance',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['workforce/attendance'] },
         loadComponent: () =>
           import('./pages/workforce/attendance-logs.component').then(
             (m) => m.AttendanceLogsComponent,
@@ -139,7 +140,7 @@ export const appRoutes: Route[] = [
       {
         path: 'workforce/attendance-log',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['workforce/attendance-log'] },
         loadComponent: () =>
           import('./pages/workforce/attendance-daily-log.component').then(
             (m) => m.AttendanceDailyLogComponent,
@@ -148,7 +149,7 @@ export const appRoutes: Route[] = [
       {
         path: 'workforce/employee/:id',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['workforce/employees'] },
         loadComponent: () =>
           import('./pages/workforce/employee-details.component').then(
             (m) => m.EmployeeDetailsComponent,
@@ -157,7 +158,7 @@ export const appRoutes: Route[] = [
       {
         path: 'workforce/leaves',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['workforce/leaves'] },
         loadComponent: () =>
           import('./pages/workforce/leave-requests.component').then(
             (m) => m.LeaveRequestsComponent,
@@ -166,7 +167,7 @@ export const appRoutes: Route[] = [
       {
         path: 'workforce/visits',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['workforce/visits'] },
         loadComponent: () =>
           import('./pages/workforce/visits.component').then(
             (m) => m.VisitsComponent,
@@ -175,7 +176,7 @@ export const appRoutes: Route[] = [
       {
         path: 'network/map',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['network/map'] },
         loadComponent: () =>
           import('./pages/network/network-map.component').then(
             (m) => m.NetworkMapComponent,
@@ -184,7 +185,7 @@ export const appRoutes: Route[] = [
       {
         path: 'tracking/live',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['tracking/live'] },
         loadComponent: () =>
           import('./pages/tracking/live-tracking.component').then(
             (m) => m.LiveTrackingComponent,
@@ -193,7 +194,7 @@ export const appRoutes: Route[] = [
       {
         path: 'reports',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS.reports },
         loadComponent: () =>
           import('./pages/reports/reports.component').then(
             (m) => m.ReportsComponent,
@@ -202,7 +203,7 @@ export const appRoutes: Route[] = [
       {
         path: 'workforce/devices',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['workforce/devices'] },
         loadComponent: () =>
           import('./pages/workforce/device-management.component').then(
             (m) => m.DeviceManagementComponent,
@@ -211,7 +212,7 @@ export const appRoutes: Route[] = [
       {
         path: 'workforce/device-requests',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['workforce/device-requests'] },
         loadComponent: () =>
           import('./pages/workforce/device-change-requests.component').then(
             (m) => m.DeviceChangeRequestsComponent,
@@ -220,7 +221,7 @@ export const appRoutes: Route[] = [
       {
         path: 'finance/payroll',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['finance/payroll'] },
         loadComponent: () =>
           import('./pages/finance/payroll.component').then(
             (m) => m.PayrollComponent,
@@ -229,7 +230,7 @@ export const appRoutes: Route[] = [
       {
         path: 'finance/claims',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['finance/claims'] },
         loadComponent: () =>
           import('./pages/finance/claims.component').then(
             (m) => m.ClaimsComponent,
@@ -238,7 +239,7 @@ export const appRoutes: Route[] = [
       {
         path: 'settings/geofences',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN_MANAGER'] },
+        data: { permission: PAGE_PERMISSIONS['settings/geofences'] },
         loadComponent: () =>
           import('./pages/settings/geofences.component').then(
             (m) => m.GeofenceSettingsComponent,
@@ -292,7 +293,10 @@ export const appRoutes: Route[] = [
       {
         path: 'rbac/roles',
         canActivate: [roleGuard],
-        data: { roles: ['SUPER_ADMIN', 'ADMIN_MANAGER'] },
+        data: {
+          roles: ['SUPER_ADMIN'],
+          permission: PAGE_PERMISSIONS['rbac/roles'],
+        },
         loadComponent: () =>
           import('./pages/rbac/rbac-roles.component').then(
             (m) => m.RbacRolesComponent,

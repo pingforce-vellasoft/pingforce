@@ -12,6 +12,7 @@ import {
 } from '../../core/services/employee.service';
 import { EmployeeCreateDialogComponent } from './dialogs/employee-create-dialog.component';
 import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-employees',
@@ -27,9 +28,11 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
     <div class="page">
       <div class="header">
         <h1>Employees</h1>
-        <button mat-flat-button color="primary" (click)="openCreate()">
-          <mat-icon>add</mat-icon> New Employee
-        </button>
+        @if (auth.can('EMPLOYEES:CREATE')) {
+          <button mat-flat-button color="primary" (click)="openCreate()">
+            <mat-icon>add</mat-icon> New Employee
+          </button>
+        }
       </div>
 
       <div class="table-wrap mat-elevation-z2">
@@ -60,10 +63,12 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
               <button mat-icon-button title="View details" (click)="view(e)">
                 <mat-icon>visibility</mat-icon>
               </button>
-              <button mat-icon-button title="Edit" (click)="edit(e)">
-                <mat-icon>edit</mat-icon>
-              </button>
-              @if (e.userId) {
+              @if (auth.can('EMPLOYEES:UPDATE')) {
+                <button mat-icon-button title="Edit" (click)="edit(e)">
+                  <mat-icon>edit</mat-icon>
+                </button>
+              }
+              @if (e.userId && auth.can('EMPLOYEES:UPDATE')) {
                 <button
                   mat-icon-button
                   color="primary"
@@ -73,14 +78,16 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
                   <mat-icon>mail</mat-icon>
                 </button>
               }
-              <button
-                mat-icon-button
-                title="Delete"
-                (click)="remove(e)"
-                class="danger"
-              >
-                <mat-icon>delete</mat-icon>
-              </button>
+              @if (auth.can('EMPLOYEES:DELETE')) {
+                <button
+                  mat-icon-button
+                  title="Delete"
+                  (click)="remove(e)"
+                  class="danger"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
             </td>
           </ng-container>
 
@@ -132,6 +139,7 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
   ],
 })
 export class EmployeesComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private employeeService = inject(EmployeeService);
   private dialog = inject(MatDialog);
   private snack = inject(MatSnackBar);

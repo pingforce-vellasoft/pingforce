@@ -8,6 +8,7 @@ import {
   AccountSecurityService,
   deviceLabel,
 } from './account-security.service';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-account-security',
@@ -36,15 +37,17 @@ import {
                 {{ status.lockedUntil | date: 'shortTime' }}.</span
               >
             </div>
-            <button
-              mat-flat-button
-              color="primary"
-              type="button"
-              [disabled]="account.busy()"
-              (click)="account.unlock()"
-            >
-              Unlock
-            </button>
+            @if (auth.can('USERS:UPDATE')) {
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                [disabled]="account.busy()"
+                (click)="account.unlock()"
+              >
+                Unlock
+              </button>
+            }
           } @else {
             <div>
               <strong>Not locked</strong>
@@ -62,30 +65,34 @@ import {
                 {{ session.lastActivityAt | date: 'd MMM, h:mm a' }}</span
               >
             </div>
-            <button
-              mat-stroked-button
-              type="button"
-              [attr.aria-label]="'Sign out ' + label(session)"
-              [disabled]="account.busy()"
-              (click)="account.signOut(session.id)"
-            >
-              Sign out
-            </button>
+            @if (auth.can('USERS:UPDATE')) {
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="'Sign out ' + label(session)"
+                [disabled]="account.busy()"
+                (click)="account.signOut(session.id)"
+              >
+                Sign out
+              </button>
+            }
           </div>
         } @empty {
           <p class="detail">Not signed in on any device.</p>
         }
 
         @if (account.sessions().length > 0) {
-          <button
-            mat-stroked-button
-            type="button"
-            class="everywhere"
-            [disabled]="account.busy()"
-            (click)="signOutEverywhere()"
-          >
-            Sign out everywhere
-          </button>
+          @if (auth.can('USERS:UPDATE')) {
+            <button
+              mat-stroked-button
+              type="button"
+              class="everywhere"
+              [disabled]="account.busy()"
+              (click)="signOutEverywhere()"
+            >
+              Sign out everywhere
+            </button>
+          }
         }
       </section>
     }
@@ -150,6 +157,7 @@ import {
   ],
 })
 export class AccountSecurityComponent {
+  readonly auth = inject(AuthService);
   readonly userId = input.required<string>();
   readonly name = input.required<string>();
 

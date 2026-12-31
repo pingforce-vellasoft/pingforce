@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, forkJoin, of } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 
 interface Named {
   name: string;
@@ -48,6 +49,7 @@ export interface EntitlementView {
 @Injectable()
 export class EmployeeDetailsService {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   readonly employee = signal<EmployeeDetail | null>(null);
   readonly types = signal<LeaveTypeOption[]>([]);
   readonly balances = signal<LeaveBalanceRow[]>([]);
@@ -70,10 +72,14 @@ export class EmployeeDetailsService {
   load(id: string): void {
     this.loading.set(true);
     this.error.set('');
+    // One refused request would hide the whole page.
+    const seesLeave = this.auth.can('LEAVES:READ_OWN');
     forkJoin({
       employee: this.http.get<EmployeeDetail>(`/api/v1/employees/${id}`),
-      types: this.http.get<LeaveTypeOption[]>('/api/v1/leaves/types'),
-      balances: this.balancesFor(id),
+      types: seesLeave
+        ? this.http.get<LeaveTypeOption[]>('/api/v1/leaves/types')
+        : of([]),
+      balances: seesLeave ? this.balancesFor(id) : of([]),
     })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({

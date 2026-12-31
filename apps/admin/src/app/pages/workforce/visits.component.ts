@@ -19,6 +19,7 @@ import {
   CreateVisitDialogComponent,
   AssignVisitDialogComponent,
 } from './dialogs/visit-dialogs.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 const STATUS_FILTERS = [
   'ALL',
@@ -56,9 +57,11 @@ const STATUS_FILTERS = [
         <h1>Field Visits</h1>
         <p>Plan, assign and review GPS-validated field visits</p>
       </div>
-      <button mat-flat-button color="primary" (click)="createVisit()">
-        <mat-icon>add_location_alt</mat-icon> Plan Visit
-      </button>
+      @if (auth.can('VISITS:CREATE')) {
+        <button mat-flat-button color="primary" (click)="createVisit()">
+          <mat-icon>add_location_alt</mat-icon> Plan Visit
+        </button>
+      }
     </div>
 
     <mat-card class="filter-bar">
@@ -142,17 +145,23 @@ const STATUS_FILTERS = [
                 </button>
               }
               @if (visit.status === 'COMPLETED') {
-                <button mat-menu-item (click)="approve(visit)">
-                  <mat-icon>task_alt</mat-icon> Approve
-                </button>
-                <button mat-menu-item (click)="reopen(visit)">
-                  <mat-icon>replay</mat-icon> Reopen
-                </button>
+                @if (auth.can('VISITS:APPROVE')) {
+                  <button mat-menu-item (click)="approve(visit)">
+                    <mat-icon>task_alt</mat-icon> Approve
+                  </button>
+                }
+                @if (auth.can('VISITS:APPROVE')) {
+                  <button mat-menu-item (click)="reopen(visit)">
+                    <mat-icon>replay</mat-icon> Reopen
+                  </button>
+                }
               }
               @if (visit.status === 'APPROVED') {
-                <button mat-menu-item (click)="close(visit)">
-                  <mat-icon>lock</mat-icon> Close
-                </button>
+                @if (auth.can('VISITS:APPROVE')) {
+                  <button mat-menu-item (click)="close(visit)">
+                    <mat-icon>lock</mat-icon> Close
+                  </button>
+                }
               }
               @if (canCancel(visit)) {
                 <button mat-menu-item (click)="cancel(visit)">
@@ -283,6 +292,7 @@ const STATUS_FILTERS = [
   ],
 })
 export class VisitsComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private visitsService = inject(VisitsService);
   private snackBar = inject(MatSnackBar);
   private dialog = inject(MatDialog);
@@ -294,7 +304,11 @@ export class VisitsComponent implements OnInit {
     'customer',
     'status',
     'planned',
-    'actions',
+    ...(['ASSIGN', 'APPROVE', 'UPDATE'].some((a) =>
+      this.auth.can(`VISITS:${a}`),
+    )
+      ? ['actions']
+      : []),
   ];
 
   readonly visits = signal<Visit[]>([]);
@@ -323,12 +337,16 @@ export class VisitsComponent implements OnInit {
   }
 
   canAssign(visit: Visit): boolean {
-    return ['PLANNED', 'ASSIGNED', 'REJECTED'].includes(visit.status);
+    return (
+      this.auth.can('VISITS:ASSIGN') &&
+      ['PLANNED', 'ASSIGNED', 'REJECTED'].includes(visit.status)
+    );
   }
 
   canCancel(visit: Visit): boolean {
-    return ['PLANNED', 'ASSIGNED', 'REJECTED', 'ACCEPTED'].includes(
-      visit.status,
+    return (
+      this.auth.can('VISITS:UPDATE') &&
+      ['PLANNED', 'ASSIGNED', 'REJECTED', 'ACCEPTED'].includes(visit.status)
     );
   }
 

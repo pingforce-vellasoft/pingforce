@@ -28,6 +28,7 @@ import * as L from 'leaflet';
 import { buildTileLayer } from '../network/map-tile-providers';
 import { GeofenceCoverage } from './geofence-assignment.model';
 import { GeofenceEmployeesDialogComponent } from './geofence-employees-dialog.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-geofence-settings',
@@ -61,7 +62,7 @@ import { GeofenceEmployeesDialogComponent } from './geofence-employees-dialog.co
           <mat-slide-toggle
             [ngModel]="allowMultiple()"
             (ngModelChange)="onPolicyChange($event)"
-            [disabled]="policySaving()"
+            [disabled]="policySaving() || !auth.can('GEOFENCES:ASSIGN')"
           >
             Allow multiple geofences per employee
           </mat-slide-toggle>
@@ -86,9 +87,11 @@ import { GeofenceEmployeesDialogComponent } from './geofence-employees-dialog.co
               Geofences do nothing until employees exist and are assigned to
               them. Create employees first, then assign them here.
             </div>
-            <button mat-flat-button color="primary" (click)="goToEmployees()">
-              <mat-icon>person_add</mat-icon> Create Employees
-            </button>
+            @if (auth.can('EMPLOYEES:CREATE')) {
+              <button mat-flat-button color="primary" (click)="goToEmployees()">
+                <mat-icon>person_add</mat-icon> Create Employees
+              </button>
+            }
           </div>
         } @else if (cov.unassignedEmployees > 0) {
           <div class="coverage-banner warn">
@@ -115,81 +118,88 @@ import { GeofenceEmployeesDialogComponent } from './geofence-employees-dialog.co
         }
       }
 
-      <div class="content-grid">
-        <!-- Left Side: Form -->
-        <div class="form-section">
-          <mat-card class="premium-card">
-            <div class="card-header">
-              <div class="icon-box"><mat-icon>add_location_alt</mat-icon></div>
-              <h3>Register New Office</h3>
-            </div>
-
-            <div class="form-content">
-              <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Office Location Name</mat-label>
-                <input
-                  matInput
-                  [(ngModel)]="newGeofence.name"
-                  placeholder="e.g. Headquarters, NY Branch"
-                />
-                <mat-icon matPrefix class="field-icon">business</mat-icon>
-              </mat-form-field>
-
-              <div class="row">
-                <mat-form-field appearance="outline">
-                  <mat-label>Latitude</mat-label>
-                  <input
-                    matInput
-                    type="number"
-                    [(ngModel)]="newGeofence.latitude"
-                    (ngModelChange)="onCoordinatesTyped()"
-                    placeholder="40.7128"
-                  />
-                  <mat-icon matPrefix class="field-icon">explore</mat-icon>
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>Longitude</mat-label>
-                  <input
-                    matInput
-                    type="number"
-                    [(ngModel)]="newGeofence.longitude"
-                    (ngModelChange)="onCoordinatesTyped()"
-                    placeholder="-74.0060"
-                  />
-                  <mat-icon matPrefix class="field-icon">explore</mat-icon>
-                </mat-form-field>
-              </div>
-
-              <div class="picker-map-wrapper">
-                <div class="picker-map" #pickerMap></div>
-                <div class="picker-hint">
-                  <mat-icon>touch_app</mat-icon> Click the map or drag the pin
-                  to set the boundary centre
+      <div
+        class="content-grid"
+        [class.list-only]="!auth.can('GEOFENCES:CREATE')"
+      >
+        @if (auth.can('GEOFENCES:CREATE')) {
+          <!-- Left Side: Form -->
+          <div class="form-section">
+            <mat-card class="premium-card">
+              <div class="card-header">
+                <div class="icon-box">
+                  <mat-icon>add_location_alt</mat-icon>
                 </div>
+                <h3>Register New Office</h3>
               </div>
 
-              <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Boundary Radius (Meters)</mat-label>
-                <input
-                  matInput
-                  type="number"
-                  [(ngModel)]="newGeofence.radiusMeters"
-                  (ngModelChange)="onRadiusChanged()"
-                />
-                <mat-icon matPrefix class="field-icon">radar</mat-icon>
-                <mat-hint>Recommended: 50 - 200 meters</mat-hint>
-              </mat-form-field>
+              <div class="form-content">
+                <mat-form-field appearance="outline" class="full-width">
+                  <mat-label>Office Location Name</mat-label>
+                  <input
+                    matInput
+                    [(ngModel)]="newGeofence.name"
+                    placeholder="e.g. Headquarters, NY Branch"
+                  />
+                  <mat-icon matPrefix class="field-icon">business</mat-icon>
+                </mat-form-field>
 
-              <button
-                mat-flat-button
-                class="submit-btn"
-                (click)="saveGeofence()"
-              >
-                <mat-icon>save</mat-icon> Finalize Geofence
-              </button>
-            </div>
-          </mat-card>
-        </div>
+                <div class="row">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Latitude</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      [(ngModel)]="newGeofence.latitude"
+                      (ngModelChange)="onCoordinatesTyped()"
+                      placeholder="40.7128"
+                    />
+                    <mat-icon matPrefix class="field-icon">explore</mat-icon>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Longitude</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      [(ngModel)]="newGeofence.longitude"
+                      (ngModelChange)="onCoordinatesTyped()"
+                      placeholder="-74.0060"
+                    />
+                    <mat-icon matPrefix class="field-icon">explore</mat-icon>
+                  </mat-form-field>
+                </div>
+
+                <div class="picker-map-wrapper">
+                  <div class="picker-map" #pickerMap></div>
+                  <div class="picker-hint">
+                    <mat-icon>touch_app</mat-icon> Click the map or drag the pin
+                    to set the boundary centre
+                  </div>
+                </div>
+
+                <mat-form-field appearance="outline" class="full-width">
+                  <mat-label>Boundary Radius (Meters)</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    [(ngModel)]="newGeofence.radiusMeters"
+                    (ngModelChange)="onRadiusChanged()"
+                  />
+                  <mat-icon matPrefix class="field-icon">radar</mat-icon>
+                  <mat-hint>Recommended: 50 - 200 meters</mat-hint>
+                </mat-form-field>
+
+                <button
+                  mat-flat-button
+                  class="submit-btn"
+                  (click)="saveGeofence()"
+                >
+                  <mat-icon>save</mat-icon> Finalize Geofence
+                </button>
+              </div>
+            </mat-card>
+          </div>
+        }
 
         <!-- Right Side: Table -->
         <div class="table-section">
@@ -299,13 +309,15 @@ import { GeofenceEmployeesDialogComponent } from './geofence-employees-dialog.co
                   *matCellDef="let element"
                   style="text-align: right"
                 >
-                  <button
-                    mat-icon-button
-                    class="delete-btn"
-                    (click)="deleteGeofence(element.id)"
-                  >
-                    <mat-icon>delete_outline</mat-icon>
-                  </button>
+                  @if (auth.can('GEOFENCES:DELETE')) {
+                    <button
+                      mat-icon-button
+                      class="delete-btn"
+                      (click)="deleteGeofence(element.id)"
+                    >
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  }
                 </td>
               </ng-container>
 
@@ -422,6 +434,9 @@ import { GeofenceEmployeesDialogComponent } from './geofence-employees-dialog.co
         display: grid;
         grid-template-columns: 350px 1fr;
         gap: 32px;
+      }
+      .content-grid.list-only {
+        grid-template-columns: 1fr;
       }
 
       .premium-card {
@@ -749,6 +764,7 @@ import { GeofenceEmployeesDialogComponent } from './geofence-employees-dialog.co
 export class GeofenceSettingsComponent
   implements OnInit, AfterViewInit, OnDestroy
 {
+  readonly auth = inject(AuthService);
   private workforceService = inject(WorkforceService);
   private networkService = inject(NetworkService);
   private sanitizer = inject(DomSanitizer);

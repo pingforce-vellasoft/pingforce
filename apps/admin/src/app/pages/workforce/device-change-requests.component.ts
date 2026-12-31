@@ -17,6 +17,7 @@ import {
   DevicesService,
 } from '../../core/services/devices.service';
 import { RejectReasonDialogComponent } from './reject-reason-dialog.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 const REASON_LABELS: Record<string, string> = {
   LOST: 'Lost phone',
@@ -149,7 +150,7 @@ const REASON_LABELS: Record<string, string> = {
             <ng-container matColumnDef="actions">
               <th mat-header-cell *matHeaderCellDef>Actions</th>
               <td mat-cell *matCellDef="let row">
-                @if (row.status === 'PENDING') {
+                @if (row.status === 'PENDING' && auth.can('DEVICES:APPROVE')) {
                   <button
                     mat-button
                     color="primary"
@@ -179,6 +180,7 @@ const REASON_LABELS: Record<string, string> = {
   `,
 })
 export class DeviceChangeRequestsComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly devicesService = inject(DevicesService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);

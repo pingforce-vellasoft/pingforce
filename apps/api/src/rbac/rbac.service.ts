@@ -160,6 +160,14 @@ export class RbacService {
     return grants.some((g) => g.module === module && g.action === action);
   }
 
+  /** The user's grants as `MODULE:ACTION` with the data scope of each. */
+  async listPermissions(userId: string): Promise<Record<string, string>> {
+    const { grants } = await this.getUserGrants(userId);
+    return Object.fromEntries(
+      grants.map((g) => [`${g.module}:${g.action}`, g.dataScope]),
+    );
+  }
+
   /**
    * Resolves the data scope granted for a module/action (DataScope.md §4).
    * SUPER_ADMIN → 'ALL'. No matching permission or an unknown stored level →
