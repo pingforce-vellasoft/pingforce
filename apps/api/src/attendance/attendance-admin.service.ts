@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ExtendedPrismaClient } from '../prisma/prisma.module';
 import { AuditService } from '../audit/audit.service';
+import { RbacService } from '../rbac/rbac.service';
 import {
   AdjustSessionTimesDto,
   OverrideDayStatusDto,
@@ -28,7 +29,25 @@ export class AttendanceAdminService {
   constructor(
     @Inject('IPrismaService') private readonly prisma: ExtendedPrismaClient,
     private readonly auditService: AuditService,
+    private readonly rbacService: RbacService,
   ) {}
+
+  /** A TEAM manager corrects only the team; others look like they don't exist. */
+  private async inScope(
+    admin: { tenantId: string; userId: string },
+    employeeId: string,
+  ): Promise<boolean> {
+    const scope = await this.rbacService.resolveScopeIds(
+      admin.tenantId,
+      admin.userId,
+      'ATTENDANCE',
+      ['UPDATE'],
+    );
+    return (
+      scope.kind === 'ALL' ||
+      (scope.kind === 'IDS' && scope.employeeIds.includes(employeeId))
+    );
+  }
 
   /**
    * Rewrites punch-in and/or punch-out on one session, then recomputes the
@@ -48,7 +67,8 @@ export class AttendanceAdminService {
         deletedAt: null,
       },
     });
-    if (!session) throw new NotFoundException('Attendance session not found');
+    if (!session || !(await this.inScope(admin, session.employeeId)))
+      throw new NotFoundException('Attendance session not found');
 
     const punchIn = dto.punchIn ? new Date(dto.punchIn) : session.punchIn;
     const punchOut = dto.punchOut ? new Date(dto.punchOut) : session.punchOut;
@@ -118,7 +138,8 @@ export class AttendanceAdminService {
         deletedAt: null,
       },
     });
-    if (!attendance) throw new NotFoundException('Attendance record not found');
+    if (!attendance || !(await this.inScope(admin, attendance.employeeId)))
+      throw new NotFoundException('Attendance record not found');
 
     if (attendance.status === dto.status) {
       throw new BadRequestException(

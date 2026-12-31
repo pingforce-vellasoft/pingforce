@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, computed, inject, OnInit } from '@angular/core';
 
 import { RouterModule } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -13,6 +13,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PlatformService } from '../../core/services/platform.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { workspaceMenu } from './dashboard-menu';
 
 @Component({
   selector: 'app-dashboard',
@@ -145,173 +146,20 @@ import { AuthService } from '../../core/auth/auth.service';
               </a>
             }
 
-            @if (authService.currentUser()?.roleCode === 'ADMIN_MANAGER') {
-              <!-- HIDDEN AS PER REQUEST
+            @for (group of menu(); track group.title) {
               <mat-divider></mat-divider>
-              <div mat-subheader>CRM & Support</div>
-              <a mat-list-item routerLink="/dashboard/crm/leads" routerLinkActive="active-link">
-                <mat-icon matListItemIcon>leaderboard</mat-icon>
-                <span matListItemTitle>Lead Pipeline</span>
-              </a>
-              <a mat-list-item routerLink="/dashboard/crm/tickets" routerLinkActive="active-link">
-                <mat-icon matListItemIcon>support_agent</mat-icon>
-                <span matListItemTitle>Support Tickets</span>
-              </a>
-              -->
-
-              <mat-divider></mat-divider>
-              <div mat-subheader>Support</div>
-              <a
-                mat-list-item
-                routerLink="/dashboard/crm/faults"
-                routerLinkActive="active-link"
-                [routerLinkActiveOptions]="{ exact: true }"
-              >
-                <mat-icon matListItemIcon>support_agent</mat-icon>
-                <span matListItemTitle>Faults</span>
-              </a>
-              <a
-                mat-list-item
-                routerLink="/dashboard/crm/faults/sla-policies"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>timer</mat-icon>
-                <span matListItemTitle>SLA Policies</span>
-              </a>
-
-              <mat-divider></mat-divider>
-              <div mat-subheader>People</div>
-              <a
-                mat-list-item
-                routerLink="/dashboard/workforce/employees"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>badge</mat-icon>
-                <span matListItemTitle>Employees</span>
-              </a>
-              <a
-                mat-list-item
-                routerLink="/dashboard/workforce/devices"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>smartphone</mat-icon>
-                <span matListItemTitle>Devices</span>
-              </a>
-              <a
-                mat-list-item
-                routerLink="/dashboard/workforce/device-requests"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>phonelink_setup</mat-icon>
-                <span matListItemTitle>Device Requests</span>
-              </a>
-              <a
-                mat-list-item
-                routerLink="/dashboard/customers"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>groups</mat-icon>
-                <span matListItemTitle>Customers</span>
-              </a>
-
-              <mat-divider></mat-divider>
-              <div mat-subheader>Workforce</div>
-              <a
-                mat-list-item
-                routerLink="/dashboard/workforce/attendance"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>access_time</mat-icon>
-                <span matListItemTitle>Attendance Logs</span>
-              </a>
-              <a
-                mat-list-item
-                routerLink="/dashboard/workforce/attendance-log"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>fact_check</mat-icon>
-                <span matListItemTitle>Daily Attendance</span>
-              </a>
-              <a
-                mat-list-item
-                routerLink="/dashboard/workforce/leaves"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>event_available</mat-icon>
-                <span matListItemTitle>Leave Approvals</span>
-              </a>
-              <a
-                mat-list-item
-                routerLink="/dashboard/workforce/visits"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>where_to_vote</mat-icon>
-                <span matListItemTitle>Field Visits</span>
-              </a>
-
-              <mat-divider></mat-divider>
-              <div mat-subheader>Network</div>
-              <a
-                mat-list-item
-                routerLink="/dashboard/network/map"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>share_location</mat-icon>
-                <span matListItemTitle>Connection Map</span>
-              </a>
-              <a
-                mat-list-item
-                routerLink="/dashboard/tracking/live"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>my_location</mat-icon>
-                <span matListItemTitle>Live Tracking</span>
-              </a>
-
-              <mat-divider></mat-divider>
-              <div mat-subheader>Analytics</div>
-              <a
-                mat-list-item
-                routerLink="/dashboard/reports"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>insights</mat-icon>
-                <span matListItemTitle>Reports & KPIs</span>
-              </a>
-
-              <!-- HIDDEN AS PER REQUEST
-              <mat-divider></mat-divider>
-              <div mat-subheader>Finance</div>
-              <a mat-list-item routerLink="/dashboard/finance/payroll" routerLinkActive="active-link">
-                <mat-icon matListItemIcon>payments</mat-icon>
-                <span matListItemTitle>Payroll Cycles</span>
-              </a>
-              <a mat-list-item routerLink="/dashboard/finance/claims" routerLinkActive="active-link">
-                <mat-icon matListItemIcon>receipt_long</mat-icon>
-                <span matListItemTitle>Expense Claims</span>
-              </a>
-              -->
-
-              <mat-divider></mat-divider>
-              <div mat-subheader>Settings</div>
-              @if (authService.currentUser()?.isAttendanceEnabled) {
+              <div mat-subheader>{{ group.title }}</div>
+              @for (item of group.items; track item.page) {
                 <a
                   mat-list-item
-                  routerLink="/dashboard/settings/geofences"
+                  [routerLink]="'/dashboard/' + item.page"
                   routerLinkActive="active-link"
+                  [routerLinkActiveOptions]="{ exact: !!item.exact }"
                 >
-                  <mat-icon matListItemIcon>location_on</mat-icon>
-                  <span matListItemTitle>Geofences</span>
+                  <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                  <span matListItemTitle>{{ item.label }}</span>
                 </a>
               }
-              <a
-                mat-list-item
-                routerLink="/dashboard/rbac/roles"
-                routerLinkActive="active-link"
-              >
-                <mat-icon matListItemIcon>admin_panel_settings</mat-icon>
-                <span matListItemTitle>Roles & Permissions</span>
-              </a>
             }
           </mat-nav-list>
         </mat-sidenav>
@@ -450,6 +298,7 @@ import { AuthService } from '../../core/auth/auth.service';
 export class DashboardComponent implements OnInit {
   authService = inject(AuthService);
   private platformService = inject(PlatformService);
+  readonly menu = computed(() => workspaceMenu(this.authService.currentUser()));
 
   tenants: any[] = [];
 

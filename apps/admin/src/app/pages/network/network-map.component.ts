@@ -48,6 +48,7 @@ import {
   SplitConnectionDialogComponent,
 } from './network-dialogs.component';
 import { EmployeeService } from '../../core/services/employee.service';
+import { AuthService } from '../../core/auth/auth.service';
 
 const OLTE_COLOR = '#1565c0';
 const JUNCTION_COLOR = '#6a1b9a';
@@ -86,17 +87,21 @@ const JUNCTION_COLOR = '#6a1b9a';
           </p>
         </div>
         <div class="header-actions">
-          <button mat-stroked-button (click)="openOlteDialog()">
-            <mat-icon>add_business</mat-icon> New OLTE
-          </button>
-          <button
-            mat-flat-button
-            color="primary"
-            (click)="openConnectionDialog()"
-            [disabled]="oltes().length === 0"
-          >
-            <mat-icon>add_link</mat-icon> New Connection
-          </button>
+          @if (auth.can('NETWORK:OLTE_MANAGE')) {
+            <button mat-stroked-button (click)="openOlteDialog()">
+              <mat-icon>add_business</mat-icon> New OLTE
+            </button>
+          }
+          @if (auth.can('NETWORK:CREATE')) {
+            <button
+              mat-flat-button
+              color="primary"
+              (click)="openConnectionDialog()"
+              [disabled]="oltes().length === 0"
+            >
+              <mat-icon>add_link</mat-icon> New Connection
+            </button>
+          }
         </div>
       </div>
 
@@ -384,44 +389,58 @@ const JUNCTION_COLOR = '#6a1b9a';
             </div>
           </div>
           <div class="detail-actions">
-            <button mat-stroked-button (click)="openEditDialog(conn)">
-              <mat-icon>edit</mat-icon> Edit / Assign
-            </button>
-            <button mat-stroked-button (click)="openMoveDialog(conn)">
-              <mat-icon>open_with</mat-icon> Move
-            </button>
-            <button
-              mat-stroked-button
-              *ngIf="conn.childConnections?.length"
-              (click)="openSplitDialog(conn)"
-            >
-              <mat-icon>call_split</mat-icon> Split
-            </button>
-            <button mat-stroked-button (click)="openMergeDialog(conn)">
-              <mat-icon>call_merge</mat-icon> Merge
-            </button>
-            <button
-              mat-stroked-button
-              (click)="openConnectionDialog(conn.olteId, conn.id)"
-            >
-              <mat-icon>add</mat-icon> Add Child
-            </button>
-            <button
-              mat-stroked-button
-              color="warn"
-              *ngIf="conn.status !== 'DISCONNECTED'"
-              (click)="confirmDisconnect(conn)"
-            >
-              <mat-icon>link_off</mat-icon> Disconnect
-            </button>
-            <button
-              mat-stroked-button
-              color="primary"
-              *ngIf="conn.status === 'DISCONNECTED'"
-              (click)="reconnect(conn)"
-            >
-              <mat-icon>link</mat-icon> Reconnect
-            </button>
+            @if (auth.can('NETWORK:UPDATE')) {
+              <button mat-stroked-button (click)="openEditDialog(conn)">
+                <mat-icon>edit</mat-icon> Edit / Assign
+              </button>
+            }
+            @if (auth.can('NETWORK:MOVE')) {
+              <button mat-stroked-button (click)="openMoveDialog(conn)">
+                <mat-icon>open_with</mat-icon> Move
+              </button>
+            }
+            @if (auth.can('NETWORK:MOVE')) {
+              <button
+                mat-stroked-button
+                *ngIf="conn.childConnections?.length"
+                (click)="openSplitDialog(conn)"
+              >
+                <mat-icon>call_split</mat-icon> Split
+              </button>
+            }
+            @if (auth.can('NETWORK:MOVE')) {
+              <button mat-stroked-button (click)="openMergeDialog(conn)">
+                <mat-icon>call_merge</mat-icon> Merge
+              </button>
+            }
+            @if (auth.can('NETWORK:CREATE')) {
+              <button
+                mat-stroked-button
+                (click)="openConnectionDialog(conn.olteId, conn.id)"
+              >
+                <mat-icon>add</mat-icon> Add Child
+              </button>
+            }
+            @if (auth.can('NETWORK:UPDATE')) {
+              <button
+                mat-stroked-button
+                color="warn"
+                *ngIf="conn.status !== 'DISCONNECTED'"
+                (click)="confirmDisconnect(conn)"
+              >
+                <mat-icon>link_off</mat-icon> Disconnect
+              </button>
+            }
+            @if (auth.can('NETWORK:UPDATE')) {
+              <button
+                mat-stroked-button
+                color="primary"
+                *ngIf="conn.status === 'DISCONNECTED'"
+                (click)="reconnect(conn)"
+              >
+                <mat-icon>link</mat-icon> Reconnect
+              </button>
+            }
           </div>
         </mat-card>
       </div>
@@ -678,6 +697,7 @@ const JUNCTION_COLOR = '#6a1b9a';
   ],
 })
 export class NetworkMapComponent implements AfterViewInit, OnDestroy {
+  readonly auth = inject(AuthService);
   private networkService = inject(NetworkService);
   private employeeService = inject(EmployeeService);
   private dialog = inject(MatDialog);

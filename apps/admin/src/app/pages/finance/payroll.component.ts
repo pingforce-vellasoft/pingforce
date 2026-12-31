@@ -13,6 +13,7 @@ import {
   payslipRunMessage,
 } from '../../core/services/finance.service';
 import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-payroll',
@@ -63,15 +64,17 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
         <ng-container matColumnDef="actions">
           <th mat-header-cell *matHeaderCellDef class="action-cell">Actions</th>
           <td mat-cell *matCellDef="let element" class="action-cell">
-            <button
-              mat-flat-button
-              color="primary"
-              class="action-btn"
-              (click)="generatePayslips(element.id)"
-              [disabled]="element.status !== 'DRAFT'"
-            >
-              <mat-icon>receipt</mat-icon> Generate Payslips
-            </button>
+            @if (auth.can('PAYROLL:CREATE')) {
+              <button
+                mat-flat-button
+                color="primary"
+                class="action-btn"
+                (click)="generatePayslips(element.id)"
+                [disabled]="element.status !== 'DRAFT'"
+              >
+                <mat-icon>receipt</mat-icon> Generate Payslips
+              </button>
+            }
           </td>
         </ng-container>
 
@@ -140,6 +143,7 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
   ],
 })
 export class PayrollComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private financeService = inject(FinanceService);
   private snackBar = inject(MatSnackBar);
   private dialog = inject(MatDialog);

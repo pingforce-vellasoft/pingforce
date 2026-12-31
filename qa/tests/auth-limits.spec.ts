@@ -272,6 +272,7 @@ test('P2-AUTH-04 + AUTH-006 + N-AUTH-06/07/09/10 replay, tampering, profile, pas
     'mustChangePassword',
     'isAttendanceEnabled',
     'sessionId',
+    'permissions',
   ];
   for (const [role, roleCode, signedIn] of [
     ['admin', 'ADMIN_MANAGER', accounts.admin],
@@ -287,6 +288,12 @@ test('P2-AUTH-04 + AUTH-006 + N-AUTH-06/07/09/10 replay, tampering, profile, pas
       roleCode,
       workspaceId: 'QA_ALPHA',
     });
+    if (role === 'manager')
+      expect(profile['permissions']).toEqual({
+        'EMPLOYEES:READ': 'TEAM',
+        'LEADS:READ': 'TEAM',
+        'LEADS:UPDATE': 'TEAM',
+      });
     expect(
       Object.keys(profile).filter((key) => !allowed.includes(key)),
       `${role} profile fields`,

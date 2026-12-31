@@ -9,6 +9,7 @@ import {
   Customer,
 } from '../../core/services/customer.service';
 import { CustomerCreateDialogComponent } from './customer-create-dialog.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-customers',
@@ -24,9 +25,11 @@ import { CustomerCreateDialogComponent } from './customer-create-dialog.componen
     <div class="page">
       <div class="header">
         <h1>Customers</h1>
-        <button mat-flat-button color="primary" (click)="openCreate()">
-          <mat-icon>add</mat-icon> New Customer
-        </button>
+        @if (auth.can('CUSTOMERS:CREATE')) {
+          <button mat-flat-button color="primary" (click)="openCreate()">
+            <mat-icon>add</mat-icon> New Customer
+          </button>
+        }
       </div>
 
       <div class="table-wrap mat-elevation-z2">
@@ -90,6 +93,7 @@ import { CustomerCreateDialogComponent } from './customer-create-dialog.componen
   ],
 })
 export class CustomersComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private customerService = inject(CustomerService);
   private dialog = inject(MatDialog);
 

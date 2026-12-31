@@ -19,6 +19,7 @@ import {
 import { ManualCheckoutDialogComponent } from './dialogs/manual-checkout-dialog.component';
 import { AttendanceAdjustDialogComponent } from './dialogs/attendance-adjust-dialog.component';
 import { AttendanceStatusDialogComponent } from './dialogs/attendance-status-dialog.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 /**
  * Tenant-wide attendance log, one row per employee-day.
@@ -227,26 +228,32 @@ import { AttendanceStatusDialogComponent } from './dialogs/attendance-status-dia
                 <mat-icon>more_vert</mat-icon>
               </button>
               <mat-menu #menu="matMenu">
-                <button
-                  mat-menu-item
-                  *ngIf="openSession(row)"
-                  (click)="manualCheckout(row)"
-                >
-                  <mat-icon>history_toggle_off</mat-icon>
-                  <span>Manual checkout</span>
-                </button>
-                <button
-                  mat-menu-item
-                  *ngIf="row.sessions.length > 0"
-                  (click)="adjustTimes(row)"
-                >
-                  <mat-icon>edit_calendar</mat-icon>
-                  <span>Adjust punch times</span>
-                </button>
-                <button mat-menu-item (click)="overrideStatus(row)">
-                  <mat-icon>fact_check</mat-icon>
-                  <span>Override day status</span>
-                </button>
+                @if (auth.hasRole(['ADMIN_MANAGER'])) {
+                  <button
+                    mat-menu-item
+                    *ngIf="openSession(row)"
+                    (click)="manualCheckout(row)"
+                  >
+                    <mat-icon>history_toggle_off</mat-icon>
+                    <span>Manual checkout</span>
+                  </button>
+                }
+                @if (auth.can('ATTENDANCE:UPDATE')) {
+                  <button
+                    mat-menu-item
+                    *ngIf="row.sessions.length > 0"
+                    (click)="adjustTimes(row)"
+                  >
+                    <mat-icon>edit_calendar</mat-icon>
+                    <span>Adjust punch times</span>
+                  </button>
+                }
+                @if (auth.can('ATTENDANCE:UPDATE')) {
+                  <button mat-menu-item (click)="overrideStatus(row)">
+                    <mat-icon>fact_check</mat-icon>
+                    <span>Override day status</span>
+                  </button>
+                }
               </mat-menu>
             </td>
           </ng-container>
@@ -498,6 +505,7 @@ import { AttendanceStatusDialogComponent } from './dialogs/attendance-status-dia
   ],
 })
 export class AttendanceDailyLogComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private workforce = inject(WorkforceService);
   private dialog = inject(MatDialog);
   private snack = inject(MatSnackBar);
@@ -512,7 +520,10 @@ export class AttendanceDailyLogComponent implements OnInit {
     'overtime',
     'status',
     'exceptions',
-    'actions',
+    ...(this.auth.hasRole(['ADMIN_MANAGER']) ||
+    this.auth.can('ATTENDANCE:UPDATE')
+      ? ['actions']
+      : []),
   ];
 
   rows = signal<DailyAttendanceRow[]>([]);

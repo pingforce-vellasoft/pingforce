@@ -18,6 +18,7 @@ import {
 } from '../../../core/services/fault.service';
 import { FaultAssignDialogComponent } from './fault-assign-dialog.component';
 import { FaultStatusDialogComponent } from './fault-status-dialog.component';
+import { AuthService } from '../../../core/auth/auth.service';
 
 /**
  * Single-fault workspace: SLA header, lifecycle timeline with per-entry
@@ -105,33 +106,41 @@ import { FaultStatusDialogComponent } from './fault-status-dialog.component';
             </div>
 
             <div class="actions">
-              <button
-                mat-stroked-button
-                (click)="openAssign()"
-                [disabled]="
-                  fault()!.status === 'CLOSED' || fault()!.status === 'RESOLVED'
-                "
-              >
-                <mat-icon>person_add</mat-icon> Assign
-              </button>
-              <button
-                mat-flat-button
-                color="primary"
-                (click)="openStatus()"
-                [disabled]="fault()!.status === 'CLOSED'"
-              >
-                <mat-icon>swap_horiz</mat-icon> Status
-              </button>
-              <button
-                mat-stroked-button
-                color="warn"
-                (click)="escalate()"
-                [disabled]="
-                  fault()!.status === 'CLOSED' || fault()!.status === 'RESOLVED'
-                "
-              >
-                <mat-icon>priority_high</mat-icon> Escalate
-              </button>
+              @if (auth.can('FAULTS:ASSIGN')) {
+                <button
+                  mat-stroked-button
+                  (click)="openAssign()"
+                  [disabled]="
+                    fault()!.status === 'CLOSED' ||
+                    fault()!.status === 'RESOLVED'
+                  "
+                >
+                  <mat-icon>person_add</mat-icon> Assign
+                </button>
+              }
+              @if (auth.can('FAULTS:UPDATE')) {
+                <button
+                  mat-flat-button
+                  color="primary"
+                  (click)="openStatus()"
+                  [disabled]="fault()!.status === 'CLOSED'"
+                >
+                  <mat-icon>swap_horiz</mat-icon> Status
+                </button>
+              }
+              @if (auth.can('FAULTS:ESCALATE')) {
+                <button
+                  mat-stroked-button
+                  color="warn"
+                  (click)="escalate()"
+                  [disabled]="
+                    fault()!.status === 'CLOSED' ||
+                    fault()!.status === 'RESOLVED'
+                  "
+                >
+                  <mat-icon>priority_high</mat-icon> Escalate
+                </button>
+              }
             </div>
           </div>
         </div>
@@ -139,36 +148,38 @@ import { FaultStatusDialogComponent } from './fault-status-dialog.component';
         <mat-tab-group class="tabs">
           <mat-tab label="Timeline">
             <div class="tab-body">
-              <div class="note-composer">
-                <textarea
-                  class="note-input"
-                  rows="2"
-                  [formControl]="noteTextControl"
-                  maxlength="2000"
-                  placeholder="Add a note to this fault…"
-                ></textarea>
-                <div class="note-actions">
-                  <label class="checkbox">
-                    <input
-                      type="checkbox"
-                      [formControl]="noteCustomerVisibleControl"
-                    />
-                    Visible to customer
-                  </label>
-                  <button
-                    mat-flat-button
-                    color="primary"
-                    [disabled]="
-                      savingNote() ||
-                      noteTextControl.invalid ||
-                      !noteTextControl.value.trim()
-                    "
-                    (click)="addNote()"
-                  >
-                    {{ savingNote() ? 'Saving…' : 'Add note' }}
-                  </button>
+              @if (auth.can('FAULTS:UPDATE')) {
+                <div class="note-composer">
+                  <textarea
+                    class="note-input"
+                    rows="2"
+                    [formControl]="noteTextControl"
+                    maxlength="2000"
+                    placeholder="Add a note to this fault…"
+                  ></textarea>
+                  <div class="note-actions">
+                    <label class="checkbox">
+                      <input
+                        type="checkbox"
+                        [formControl]="noteCustomerVisibleControl"
+                      />
+                      Visible to customer
+                    </label>
+                    <button
+                      mat-flat-button
+                      color="primary"
+                      [disabled]="
+                        savingNote() ||
+                        noteTextControl.invalid ||
+                        !noteTextControl.value.trim()
+                      "
+                      (click)="addNote()"
+                    >
+                      {{ savingNote() ? 'Saving…' : 'Add note' }}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              }
 
               @if (timeline().length === 0) {
                 <div class="state">No timeline entries yet.</div>
@@ -191,7 +202,9 @@ import { FaultStatusDialogComponent } from './fault-status-dialog.component';
                         <button
                           class="badge customer-visible toggle"
                           matTooltip="Visible to the customer — click to make internal"
-                          [disabled]="savingNote()"
+                          [disabled]="
+                            savingNote() || !auth.can('FAULTS:UPDATE')
+                          "
                           (click)="toggleVisibility(entry)"
                         >
                           <mat-icon inline>visibility</mat-icon> Customer
@@ -200,7 +213,9 @@ import { FaultStatusDialogComponent } from './fault-status-dialog.component';
                         <button
                           class="badge internal toggle"
                           matTooltip="Internal only — click to share with the customer"
-                          [disabled]="savingNote()"
+                          [disabled]="
+                            savingNote() || !auth.can('FAULTS:UPDATE')
+                          "
                           (click)="toggleVisibility(entry)"
                         >
                           <mat-icon inline>lock</mat-icon> Internal
@@ -218,24 +233,26 @@ import { FaultStatusDialogComponent } from './fault-status-dialog.component';
 
           <mat-tab [label]="'Attachments (' + attachments().length + ')'">
             <div class="tab-body">
-              <div class="upload-row">
-                <input
-                  type="file"
-                  #fileInput
-                  class="file-input"
-                  (change)="onFileSelected($event)"
-                />
-                <label class="checkbox">
+              @if (auth.can('FAULTS:UPDATE')) {
+                <div class="upload-row">
                   <input
-                    type="checkbox"
-                    [formControl]="uploadCustomerVisibleControl"
+                    type="file"
+                    #fileInput
+                    class="file-input"
+                    (change)="onFileSelected($event)"
                   />
-                  Visible to customer
-                </label>
-                @if (uploading()) {
-                  <span class="uploading">Uploading…</span>
-                }
-              </div>
+                  <label class="checkbox">
+                    <input
+                      type="checkbox"
+                      [formControl]="uploadCustomerVisibleControl"
+                    />
+                    Visible to customer
+                  </label>
+                  @if (uploading()) {
+                    <span class="uploading">Uploading…</span>
+                  }
+                </div>
+              }
 
               @if (attachments().length === 0) {
                 <div class="state">No attachments.</div>
@@ -642,6 +659,7 @@ import { FaultStatusDialogComponent } from './fault-status-dialog.component';
   ],
 })
 export class FaultDetailComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly faultService = inject(FaultService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

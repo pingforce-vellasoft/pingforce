@@ -8,6 +8,7 @@ import { MatBadgeModule } from '@angular/material/badge';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { AuthService } from '../../core/auth/auth.service';
+import { PAGE_PERMISSIONS, PortalPage } from '../../core/auth/page-access';
 import { WorkforceService } from '../../core/services/workforce.service';
 import { EmployeeCreateDialogComponent } from '../workforce/dialogs/employee-create-dialog.component';
 import { CustomerCreateDialogComponent } from '../customers/customer-create-dialog.component';
@@ -31,6 +32,7 @@ interface QuickAction {
   readonly label: string;
   readonly icon: string;
   readonly highlighted?: boolean;
+  readonly allowed: () => boolean;
   readonly action: () => void;
 }
 
@@ -141,7 +143,7 @@ interface QuickAction {
             [class.hero]="first"
             [class.warning]="kpi.severity === 'warning'"
             [class.critical]="kpi.severity === 'critical'"
-            [routerLink]="kpi.route"
+            [routerLink]="opensRoute(kpi.route) ? kpi.route : null"
           >
             <div class="kpi-top">
               <span class="kpi-icon-wrap">
@@ -173,7 +175,7 @@ interface QuickAction {
           <h2>Quick Actions</h2>
         </div>
         <div class="qa-grid">
-          @for (qa of quickActions; track qa.id) {
+          @for (qa of quickActions(); track qa.id) {
             <button
               class="qa-cell"
               [class.highlighted]="qa.highlighted"
@@ -738,7 +740,10 @@ export class DashboardOverviewComponent implements OnInit {
 
   private readonly summary = signal<KpiSummary | null>(null);
   readonly kpiError = signal('');
-  readonly kpiCards = computed<KpiTile[]>(() => buildKpiTiles(this.summary()));
+  /** No tiles without report access: a row of dashes says nothing. */
+  readonly kpiCards = computed<KpiTile[]>(() =>
+    this.auth.can('REPORTS:READ') ? buildKpiTiles(this.summary()) : [],
+  );
 
   today = this.formatDate(new Date());
 
@@ -760,17 +765,26 @@ export class DashboardOverviewComponent implements OnInit {
 
   ngOnInit(): void {
     this.feed.load();
-    this.reports.getKpis().subscribe({
-      next: (summary) => this.summary.set(summary),
-      error: (err: { status?: number }) =>
-        this.kpiError.set(
-          err.status === 403
-            ? 'Your role cannot see reports, so the figures are hidden.'
-            : 'Could not load the figures. Reload the page to try again.',
-        ),
-    });
-    // Only bother checking geofences when the module is actually enabled.
-    if (!this.auth.currentUser()?.isAttendanceEnabled) return;
+    if (this.auth.can('REPORTS:READ')) {
+      this.reports.getKpis().subscribe({
+        next: (summary) => this.summary.set(summary),
+        error: () =>
+          this.kpiError.set(
+            'Could not load the figures. Reload the page to try again.',
+          ),
+      });
+    } else {
+      this.kpiError.set(
+        'Your role cannot see reports, so the figures are hidden.',
+      );
+    }
+    // Only bother checking geofences when the module is enabled and this
+    // person could set one up.
+    if (
+      !this.auth.currentUser()?.isAttendanceEnabled ||
+      !this.auth.can('GEOFENCES:CREATE')
+    )
+      return;
     this.nudgeDismissed.set(this.readDismissed());
     this.workforce.getGeofences().subscribe({
       next: (list) => this.hasNoGeofence.set((list?.length ?? 0) === 0),
@@ -819,9 +833,10 @@ export class DashboardOverviewComponent implements OnInit {
     return '🌙';
   });
 
-  readonly quickActions: QuickAction[] = [
+  private readonly allQuickActions: QuickAction[] = [
     {
       id: 'new-employee',
+      allowed: () => this.auth.can('EMPLOYEES:CREATE'),
       label: 'New Employee',
       icon: 'person_add',
       highlighted: true,
@@ -829,47 +844,66 @@ export class DashboardOverviewComponent implements OnInit {
     },
     {
       id: 'new-customer',
+      allowed: () => this.auth.can('CUSTOMERS:CREATE'),
       label: 'New Customer',
       icon: 'apartment',
       action: () => this.openCustomer(),
     },
     {
       id: 'attendance',
+      allowed: () => this.opens('workforce/attendance'),
       label: 'Attendance Logs',
       icon: 'access_time',
       action: () => this.go('/dashboard/workforce/attendance'),
     },
     {
       id: 'leaves',
+      allowed: () => this.opens('workforce/leaves'),
       label: 'Leave Approvals',
       icon: 'event_available',
       action: () => this.go('/dashboard/workforce/leaves'),
     },
     {
       id: 'visits',
+      allowed: () => this.opens('workforce/visits'),
       label: 'Field Visits',
       icon: 'where_to_vote',
       action: () => this.go('/dashboard/workforce/visits'),
     },
     {
       id: 'map',
+      allowed: () => this.opens('network/map'),
       label: 'Connection Map',
       icon: 'share_location',
       action: () => this.go('/dashboard/network/map'),
     },
     {
       id: 'reports',
+      allowed: () => this.opens('reports'),
       label: 'Reports & KPIs',
       icon: 'insights',
       action: () => this.go('/dashboard/reports'),
     },
     {
       id: 'roles',
+      allowed: () => this.opens('rbac/roles'),
       label: 'Roles & Permissions',
       icon: 'admin_panel_settings',
       action: () => this.go('/dashboard/rbac/roles'),
     },
   ];
+
+  readonly quickActions = computed(() =>
+    this.allQuickActions.filter((qa) => qa.allowed()),
+  );
+
+  opensRoute(route: string): boolean {
+    return this.opens(route.replace('/dashboard/', '') as PortalPage);
+  }
+
+  private opens(page: PortalPage): boolean {
+    return this.auth.opens(PAGE_PERMISSIONS[page]);
+  }
 
   open(item: FeedNotification): void {
     this.feed.markRead(item);

@@ -8,6 +8,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute } from '@angular/router';
 import { AccountSecurityComponent } from './account-security.component';
 import { EmployeeDetailsService } from './employee-details.service';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-employee-details',
@@ -126,77 +127,83 @@ import { EmployeeDetailsService } from './employee-details.service';
               </div>
             </div>
 
-            <div class="glass-panel details-panel" style="margin-top: 24px;">
-              <h3>
-                <mat-icon class="panel-icon">event_available</mat-icon> Leave
-                Balances ({{ page.totalAvailable() }} available)
-                <span class="year-switch">
-                  <button
-                    mat-icon-button
-                    aria-label="Previous year"
-                    (click)="page.changeYear(e.id, page.year() - 1)"
-                  >
-                    <mat-icon>chevron_left</mat-icon>
-                  </button>
-                  {{ page.year() }}
-                  <button
-                    mat-icon-button
-                    aria-label="Next year"
-                    (click)="page.changeYear(e.id, page.year() + 1)"
-                  >
-                    <mat-icon>chevron_right</mat-icon>
-                  </button>
-                </span>
-              </h3>
-              @if (page.entitlements().length === 0) {
-                <p class="leave-desc">
-                  No leave types yet. Add them under Master Data first.
-                </p>
-              }
-              <div class="leave-grid">
-                @for (row of page.entitlements(); track row.type.id) {
-                  <div class="leave-card">
-                    <div class="leave-header">
-                      <span class="leave-type">{{ row.type.name }}</span>
-                      <span class="leave-count"
-                        >{{ row.balance?.availableDays ?? 0 }} /
-                        {{ row.balance?.totalDays ?? 0 }}</span
-                      >
-                    </div>
-                    <mat-progress-bar
-                      mode="determinate"
-                      [value]="percent(row.balance)"
-                    ></mat-progress-bar>
-                    <span class="leave-desc">
-                      {{ row.balance?.usedDays ?? 0 }} used &bull;
-                      {{ row.balance?.reservedDays ?? 0 }} pending
-                    </span>
-                    <label class="entitle">
-                      Entitlement (days)
-                      <input
-                        #days
-                        type="number"
-                        min="0"
-                        max="366"
-                        step="0.5"
-                        [value]="row.balance?.totalDays ?? 0"
-                        [attr.aria-label]="row.type.name + ' entitlement'"
-                      />
-                      <button
-                        mat-stroked-button
-                        type="button"
-                        [disabled]="page.saving() !== null"
-                        (click)="save(e.id, row.type.id, days.value)"
-                      >
-                        {{ page.saving() === row.type.id ? 'Saving…' : 'Save' }}
-                      </button>
-                    </label>
-                  </div>
+            @if (auth.can('LEAVES:READ_OWN')) {
+              <div class="glass-panel details-panel" style="margin-top: 24px;">
+                <h3>
+                  <mat-icon class="panel-icon">event_available</mat-icon> Leave
+                  Balances ({{ page.totalAvailable() }} available)
+                  <span class="year-switch">
+                    <button
+                      mat-icon-button
+                      aria-label="Previous year"
+                      (click)="page.changeYear(e.id, page.year() - 1)"
+                    >
+                      <mat-icon>chevron_left</mat-icon>
+                    </button>
+                    {{ page.year() }}
+                    <button
+                      mat-icon-button
+                      aria-label="Next year"
+                      (click)="page.changeYear(e.id, page.year() + 1)"
+                    >
+                      <mat-icon>chevron_right</mat-icon>
+                    </button>
+                  </span>
+                </h3>
+                @if (page.entitlements().length === 0) {
+                  <p class="leave-desc">
+                    No leave types yet. Add them under Master Data first.
+                  </p>
                 }
+                <div class="leave-grid">
+                  @for (row of page.entitlements(); track row.type.id) {
+                    <div class="leave-card">
+                      <div class="leave-header">
+                        <span class="leave-type">{{ row.type.name }}</span>
+                        <span class="leave-count"
+                          >{{ row.balance?.availableDays ?? 0 }} /
+                          {{ row.balance?.totalDays ?? 0 }}</span
+                        >
+                      </div>
+                      <mat-progress-bar
+                        mode="determinate"
+                        [value]="percent(row.balance)"
+                      ></mat-progress-bar>
+                      <span class="leave-desc">
+                        {{ row.balance?.usedDays ?? 0 }} used &bull;
+                        {{ row.balance?.reservedDays ?? 0 }} pending
+                      </span>
+                      @if (auth.can('LEAVES:ALLOCATE')) {
+                        <label class="entitle">
+                          Entitlement (days)
+                          <input
+                            #days
+                            type="number"
+                            min="0"
+                            max="366"
+                            step="0.5"
+                            [value]="row.balance?.totalDays ?? 0"
+                            [attr.aria-label]="row.type.name + ' entitlement'"
+                          />
+                          <button
+                            mat-stroked-button
+                            type="button"
+                            [disabled]="page.saving() !== null"
+                            (click)="save(e.id, row.type.id, days.value)"
+                          >
+                            {{
+                              page.saving() === row.type.id ? 'Saving…' : 'Save'
+                            }}
+                          </button>
+                        </label>
+                      }
+                    </div>
+                  }
+                </div>
               </div>
-            </div>
+            }
 
-            @if (e.userId; as userId) {
+            @if (auth.can('USERS:READ') && e.userId; as userId) {
               <app-account-security
                 [userId]="userId"
                 [name]="e.firstName + ' ' + e.lastName"
@@ -622,6 +629,7 @@ import { EmployeeDetailsService } from './employee-details.service';
   ],
 })
 export class EmployeeDetailsComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   readonly page = inject(EmployeeDetailsService);

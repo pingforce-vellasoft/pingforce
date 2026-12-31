@@ -220,3 +220,33 @@ test('N-AUTH-12 reopening the portal after 30 minutes asks to sign in', async ({
     page.getByText('You were signed out after 30 minutes without activity'),
   ).toBeVisible();
 });
+
+test('N-RBAC-05/P2-RBAC-07 a team manager gets the pages and buttons of the role only', async ({
+  page,
+}) => {
+  await signIn(page, 'QA_ALPHA', 'manager@qa.pingforce.test');
+  const menu = page.locator('mat-nav-list');
+  await expect(menu.getByText('Employees', { exact: true })).toBeVisible();
+  await expect(menu.getByRole('link')).toHaveCount(2); // Overview, Employees
+
+  await menu.getByText('Employees', { exact: true }).click();
+  await expect(page).toHaveURL(/\/workforce\/employees$/);
+  await expect(page.getByTitle('View details').first()).toBeVisible();
+  // Own team only: the manager and one direct report.
+  await expect(page.locator('tr.mat-mdc-row')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'New Employee' })).toHaveCount(
+    0,
+  );
+  await expect(page.getByTitle('Edit')).toHaveCount(0);
+  await expect(page.getByTitle('Delete')).toHaveCount(0);
+
+  await page.getByTitle('View details').first().click();
+  await expect(page.getByText('Employment Details')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  // A pasted address the role cannot use goes back to the dashboard.
+  for (const path of ['workforce/leaves', 'rbac/roles', 'platform/tenants']) {
+    await page.goto(`/dashboard/${path}`);
+    await expect(page).toHaveURL(/\/dashboard$/);
+  }
+});

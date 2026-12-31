@@ -40,6 +40,7 @@ import {
   employeeInitials,
   employeeName,
 } from './attendance-log-row';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-attendance-logs',
@@ -208,14 +209,18 @@ import {
                 <mat-icon>more_vert</mat-icon>
               </button>
               <mat-menu #menu="matMenu" class="premium-menu">
-                <button mat-menu-item (click)="manualCheckout(element)">
-                  <mat-icon>fact_check</mat-icon>
-                  <span>Manual Checkout</span>
-                </button>
-                <button mat-menu-item (click)="assignVisit(element)">
-                  <mat-icon>assignment_ind</mat-icon>
-                  <span>Assign Visit</span>
-                </button>
+                @if (auth.hasRole(['ADMIN_MANAGER'])) {
+                  <button mat-menu-item (click)="manualCheckout(element)">
+                    <mat-icon>fact_check</mat-icon>
+                    <span>Manual Checkout</span>
+                  </button>
+                }
+                @if (auth.can('VISITS:ASSIGN')) {
+                  <button mat-menu-item (click)="assignVisit(element)">
+                    <mat-icon>assignment_ind</mat-icon>
+                    <span>Assign Visit</span>
+                  </button>
+                }
                 <mat-divider></mat-divider>
                 <button mat-menu-item (click)="viewTimeline(element)">
                   <mat-icon>timeline</mat-icon>
@@ -675,6 +680,7 @@ import {
   ],
 })
 export class AttendanceLogsComponent implements OnInit, AfterViewInit {
+  readonly auth = inject(AuthService);
   private workforceService = inject(WorkforceService);
   private dialog = inject(MatDialog);
   private visitsService = inject(VisitsService);

@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { tap, catchError, of, Observable, shareReplay } from 'rxjs';
 import { Router } from '@angular/router';
+import { PermissionMap, holds, opensPage } from './page-access';
 
 export interface UserProfile {
   userId: string;
@@ -15,6 +16,7 @@ export interface UserProfile {
   mustChangePassword?: boolean;
   /** Whether the attendance module is provisioned for this tenant. */
   isAttendanceEnabled?: boolean;
+  permissions?: PermissionMap;
 }
 
 @Injectable({
@@ -136,6 +138,16 @@ export class AuthService {
     const user = this.currentUser(); // Reads the signal, so the template tracks it
     if (!user || !user.roleCode) return false;
     return allowedRoles.includes(user.roleCode);
+  }
+
+  /** For buttons: whether the API would accept this action from the role. */
+  can(permission: string): boolean {
+    return holds(this.currentUser(), permission);
+  }
+
+  /** For pages and menu items; see opensPage. */
+  opens(permission: string): boolean {
+    return opensPage(this.currentUser(), permission);
   }
 
   private profileFetch$: Observable<UserProfile | null> | null = null;

@@ -30,6 +30,7 @@ import {
   AssignableEmployee,
   AssignedEmployee,
 } from './geofence-assignment.model';
+import { AuthService } from '../../core/auth/auth.service';
 
 export interface GeofenceEmployeesDialogData {
   readonly geofenceId: string;
@@ -82,9 +83,11 @@ export interface GeofenceEmployeesDialogData {
             employees first, then come back to assign them to
             {{ data.geofenceName }}.
           </p>
-          <button mat-flat-button color="primary" (click)="goToEmployees()">
-            <mat-icon>person_add</mat-icon> Create Employees
-          </button>
+          @if (auth.can('EMPLOYEES:CREATE')) {
+            <button mat-flat-button color="primary" (click)="goToEmployees()">
+              <mat-icon>person_add</mat-icon> Create Employees
+            </button>
+          }
         </div>
       } @else {
         <mat-tab-group animationDuration="120ms">
@@ -126,15 +129,17 @@ export interface GeofenceEmployeesDialogData {
                             >history</mat-icon
                           >
                         }
-                        <button
-                          mat-icon-button
-                          class="remove-btn"
-                          [disabled]="saving()"
-                          matTooltip="Remove from this geofence"
-                          (click)="remove(e)"
-                        >
-                          <mat-icon>person_remove</mat-icon>
-                        </button>
+                        @if (auth.can('GEOFENCES:ASSIGN')) {
+                          <button
+                            mat-icon-button
+                            class="remove-btn"
+                            [disabled]="saving()"
+                            matTooltip="Remove from this geofence"
+                            (click)="remove(e)"
+                          >
+                            <mat-icon>person_remove</mat-icon>
+                          </button>
+                        }
                       </div>
                     </div>
                   }
@@ -143,102 +148,104 @@ export interface GeofenceEmployeesDialogData {
             </div>
           </mat-tab>
 
-          <!-- ── Picker ──────────────────────────────────────────────────── -->
-          <mat-tab label="Add Employees">
-            <div class="tab-body">
-              <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Search by name or employee code</mat-label>
-                <input
-                  matInput
-                  [ngModel]="search()"
-                  (ngModelChange)="onSearch($event)"
-                  placeholder="e.g. Priya, EMP-0142"
-                />
-                <mat-icon matPrefix>search</mat-icon>
-              </mat-form-field>
+          @if (auth.can('GEOFENCES:ASSIGN')) {
+            <!-- ── Picker ──────────────────────────────────────────────────── -->
+            <mat-tab label="Add Employees">
+              <div class="tab-body">
+                <mat-form-field appearance="outline" class="full-width">
+                  <mat-label>Search by name or employee code</mat-label>
+                  <input
+                    matInput
+                    [ngModel]="search()"
+                    (ngModelChange)="onSearch($event)"
+                    placeholder="e.g. Priya, EMP-0142"
+                  />
+                  <mat-icon matPrefix>search</mat-icon>
+                </mat-form-field>
 
-              @if (!allowMultiple()) {
-                <div class="policy-note">
-                  <mat-icon>info</mat-icon>
-                  <span>
-                    This tenant allows
-                    <strong>one geofence per employee</strong>. Employees
-                    assigned elsewhere are hidden.
-                  </span>
-                  <mat-checkbox
-                    [ngModel]="showAll()"
-                    (ngModelChange)="onToggleShowAll($event)"
-                    >Show them anyway</mat-checkbox
-                  >
-                </div>
-              }
+                @if (!allowMultiple()) {
+                  <div class="policy-note">
+                    <mat-icon>info</mat-icon>
+                    <span>
+                      This tenant allows
+                      <strong>one geofence per employee</strong>. Employees
+                      assigned elsewhere are hidden.
+                    </span>
+                    <mat-checkbox
+                      [ngModel]="showAll()"
+                      (ngModelChange)="onToggleShowAll($event)"
+                      >Show them anyway</mat-checkbox
+                    >
+                  </div>
+                }
 
-              @if (loadingPicker()) {
-                <div class="loading"><mat-spinner diameter="28" /></div>
-              } @else if (candidates().length === 0) {
-                <div class="empty-state small">
-                  <mat-icon class="empty-icon">search_off</mat-icon>
-                  <h3>No matching employees</h3>
-                  <p>
-                    @if (search()) {
-                      Nothing matches "{{ search() }}".
-                    } @else if (!allowMultiple() && !showAll()) {
-                      Every employee is already assigned to a geofence. Tick
-                      "Show them anyway" to move one here.
-                    } @else {
-                      Everyone is already assigned to this geofence.
-                    }
-                  </p>
-                </div>
-              } @else {
-                <div class="list">
-                  @for (c of candidates(); track c.id) {
-                    <label class="row selectable">
-                      <mat-checkbox
-                        [checked]="selected().has(c.id)"
-                        (change)="toggle(c.id)"
-                      />
-                      <div class="who">
-                        <div class="avatar">{{ initials(c) }}</div>
-                        <div class="names">
-                          <span class="name">{{ fullName(c) }}</span>
-                          <span class="code">{{ c.employeeCode }}</span>
-                        </div>
-                      </div>
-                      @if (c.currentGeofences.length) {
-                        <span
-                          class="current-chip"
-                          [class.warn]="c.requiresReassign"
-                          [matTooltip]="
-                            c.requiresReassign
-                              ? 'Adding this employee will move them off their current geofence'
-                              : 'Also assigned to these geofences'
-                          "
-                        >
-                          <mat-icon>place</mat-icon>
-                          {{ geofenceNames(c) }}
-                        </span>
+                @if (loadingPicker()) {
+                  <div class="loading"><mat-spinner diameter="28" /></div>
+                } @else if (candidates().length === 0) {
+                  <div class="empty-state small">
+                    <mat-icon class="empty-icon">search_off</mat-icon>
+                    <h3>No matching employees</h3>
+                    <p>
+                      @if (search()) {
+                        Nothing matches "{{ search() }}".
+                      } @else if (!allowMultiple() && !showAll()) {
+                        Every employee is already assigned to a geofence. Tick
+                        "Show them anyway" to move one here.
+                      } @else {
+                        Everyone is already assigned to this geofence.
                       }
-                    </label>
-                  }
-                </div>
-              }
+                    </p>
+                  </div>
+                } @else {
+                  <div class="list">
+                    @for (c of candidates(); track c.id) {
+                      <label class="row selectable">
+                        <mat-checkbox
+                          [checked]="selected().has(c.id)"
+                          (change)="toggle(c.id)"
+                        />
+                        <div class="who">
+                          <div class="avatar">{{ initials(c) }}</div>
+                          <div class="names">
+                            <span class="name">{{ fullName(c) }}</span>
+                            <span class="code">{{ c.employeeCode }}</span>
+                          </div>
+                        </div>
+                        @if (c.currentGeofences.length) {
+                          <span
+                            class="current-chip"
+                            [class.warn]="c.requiresReassign"
+                            [matTooltip]="
+                              c.requiresReassign
+                                ? 'Adding this employee will move them off their current geofence'
+                                : 'Also assigned to these geofences'
+                            "
+                          >
+                            <mat-icon>place</mat-icon>
+                            {{ geofenceNames(c) }}
+                          </span>
+                        }
+                      </label>
+                    }
+                  </div>
+                }
 
-              @if (reassignCount() > 0) {
-                <div class="warn-banner">
-                  <mat-icon>swap_horiz</mat-icon>
-                  <span>
-                    {{ reassignCount() }} selected
-                    {{
-                      reassignCount() === 1 ? 'employee is' : 'employees are'
-                    }}
-                    assigned to another geofence. Saving will
-                    <strong>move</strong> them here.
-                  </span>
-                </div>
-              }
-            </div>
-          </mat-tab>
+                @if (reassignCount() > 0) {
+                  <div class="warn-banner">
+                    <mat-icon>swap_horiz</mat-icon>
+                    <span>
+                      {{ reassignCount() }} selected
+                      {{
+                        reassignCount() === 1 ? 'employee is' : 'employees are'
+                      }}
+                      assigned to another geofence. Saving will
+                      <strong>move</strong> them here.
+                    </span>
+                  </div>
+                }
+              </div>
+            </mat-tab>
+          }
         </mat-tab-group>
       }
 
@@ -252,19 +259,21 @@ export interface GeofenceEmployeesDialogData {
 
     <mat-dialog-actions align="end">
       <button mat-button [disabled]="saving()" (click)="close()">Close</button>
-      <button
-        mat-flat-button
-        color="primary"
-        [disabled]="selected().size === 0 || saving()"
-        (click)="save()"
-      >
-        @if (saving()) {
-          <mat-spinner diameter="18" />
-        } @else {
-          <mat-icon>person_add</mat-icon>
-        }
-        Assign {{ selected().size || '' }}
-      </button>
+      @if (auth.can('GEOFENCES:ASSIGN')) {
+        <button
+          mat-flat-button
+          color="primary"
+          [disabled]="selected().size === 0 || saving()"
+          (click)="save()"
+        >
+          @if (saving()) {
+            <mat-spinner diameter="18" />
+          } @else {
+            <mat-icon>person_add</mat-icon>
+          }
+          Assign {{ selected().size || '' }}
+        </button>
+      }
     </mat-dialog-actions>
   `,
   styles: [
@@ -451,6 +460,7 @@ export interface GeofenceEmployeesDialogData {
   ],
 })
 export class GeofenceEmployeesDialogComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly workforce = inject(WorkforceService);
   private readonly snack = inject(MatSnackBar);
   private readonly router = inject(Router);

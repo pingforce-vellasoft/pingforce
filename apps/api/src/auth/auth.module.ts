@@ -14,6 +14,8 @@ import { LoginHistoryService } from './login-history.service';
 import { PasswordPolicyService } from './password-policy.service';
 import { UserSecurityService } from './user-security.service';
 import { UserSecurityController } from './user-security.controller';
+import { AccessProfileService } from './access-profile.service';
+import { NetworkFeatureGuard } from '../network/guards/network-feature.guard';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
@@ -51,6 +53,8 @@ import { NotificationsModule } from '../notifications/notifications.module';
     LoginHistoryService,
     PasswordPolicyService,
     UserSecurityService,
+    AccessProfileService,
+    NetworkFeatureGuard,
   ],
   exports: [
     AuthService,

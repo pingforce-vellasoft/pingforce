@@ -12,6 +12,7 @@ import {
   apiErrorText,
 } from '../../core/services/finance.service';
 import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-claims',
@@ -75,22 +76,26 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
                 <mat-icon>receipt</mat-icon>
               </a>
             }
-            <button
-              mat-flat-button
-              color="primary"
-              class="action-btn"
-              (click)="process(element.id, 'APPROVED')"
-            >
-              <mat-icon>check</mat-icon> Approve
-            </button>
-            <button
-              mat-stroked-button
-              color="warn"
-              class="action-btn"
-              (click)="process(element.id, 'REJECTED')"
-            >
-              <mat-icon>close</mat-icon> Reject
-            </button>
+            @if (auth.can('CLAIMS:APPROVE')) {
+              <button
+                mat-flat-button
+                color="primary"
+                class="action-btn"
+                (click)="process(element.id, 'APPROVED')"
+              >
+                <mat-icon>check</mat-icon> Approve
+              </button>
+            }
+            @if (auth.can('CLAIMS:APPROVE')) {
+              <button
+                mat-stroked-button
+                color="warn"
+                class="action-btn"
+                (click)="process(element.id, 'REJECTED')"
+              >
+                <mat-icon>close</mat-icon> Reject
+              </button>
+            }
           </td>
         </ng-container>
 
@@ -145,6 +150,7 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
   ],
 })
 export class ClaimsComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private financeService = inject(FinanceService);
   private snackBar = inject(MatSnackBar);
   private dialog = inject(MatDialog);

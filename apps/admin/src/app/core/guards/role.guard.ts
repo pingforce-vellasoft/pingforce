@@ -6,15 +6,17 @@ import { map } from 'rxjs';
 export const roleGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
-  const requiredRoles = route.data['roles'] as string[];
+  const roles = (route.data['roles'] as string[] | undefined) ?? [];
+  const permission = route.data['permission'] as string | undefined;
 
-  // If no specific roles required, allow access
-  if (!requiredRoles || requiredRoles.length === 0) {
+  // If nothing specific is required, allow access
+  if (roles.length === 0 && !permission) {
     return true;
   }
 
   const checkRole = () => {
-    return authService.hasRole(requiredRoles)
+    return authService.hasRole(roles) ||
+      (permission && authService.opens(permission))
       ? true
       : router.parseUrl('/dashboard');
   };
