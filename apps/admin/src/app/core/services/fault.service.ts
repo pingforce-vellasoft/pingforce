@@ -53,8 +53,12 @@ export interface FaultAssignee {
 
 export interface FaultCustomer {
   id: string;
-  name?: string;
-  companyName?: string;
+  legalName: string;
+  displayName?: string | null;
+}
+
+export function faultCustomerName(c?: FaultCustomer | null): string {
+  return c ? c.displayName || c.legalName : '—';
 }
 
 export interface FaultTimelineEntry {
@@ -304,12 +308,8 @@ export class FaultService {
     );
   }
 
-  customers(): Observable<
-    { id: string; name?: string; companyName?: string }[]
-  > {
-    return this.http.get<{ id: string; name?: string; companyName?: string }[]>(
-      '/api/v1/customers?take=200',
-    );
+  customers(): Observable<FaultCustomer[]> {
+    return this.http.get<FaultCustomer[]>('/api/v1/customers?take=200');
   }
 
   // SLA policies (Settings)

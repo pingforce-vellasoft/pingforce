@@ -3,6 +3,7 @@ import {
   Inject,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { randomBytes } from 'crypto';
@@ -48,6 +49,7 @@ export class EmployeeService {
 
     // No role requested → plain employee record (no login account).
     if (!roleId) {
+      await this.assertEmailFree(tenantId, employeeData.primaryEmail);
       return await this.employeeRepository.create(tenantId, basePayload);
     }
 
@@ -93,6 +95,7 @@ export class EmployeeService {
         `A user with this ${conflict} already exists in this tenant`,
       );
     }
+    await this.assertEmailFree(tenantId, employeeData.primaryEmail);
 
     // Keep system-role permissions in sync (mirrors auth registration path).
     if (role.isSystem && role.code) {
@@ -289,6 +292,10 @@ export class EmployeeService {
         : undefined,
     };
 
+    if (updatable.primaryEmail) {
+      await this.assertEmailFree(tenantId, updatable.primaryEmail, id);
+    }
+
     const updated = await this.employeeRepository.update(tenantId, id, payload);
     if (updatable.employmentStatus !== undefined) {
       await this.syncLogin(
@@ -305,6 +312,55 @@ export class EmployeeService {
     // Read the login before the soft delete hides the employee row.
     await this.syncLogin(tenantId, id, 'INACTIVE');
     return await this.employeeRepository.delete(tenantId, id);
+  }
+
+  /**
+   * One email belongs to one person in a workspace. The database only enforces
+   * this for logins, so an employee without a login could take an address that
+   * is already in use. On an update, an unchanged email is not checked again:
+   * other edits to a record that was already a duplicate must still work.
+   */
+  private async assertEmailFree(
+    tenantId: string,
+    email: string | undefined,
+    employeeId?: string,
+  ): Promise<void> {
+    if (!email) return;
+    const sameEmail = { equals: email, mode: 'insensitive' as const };
+    let ownUserId: string | null = null;
+    if (employeeId) {
+      const current = await this.prisma.employee.findFirst({
+        where: { id: employeeId, tenantId },
+        select: { primaryEmail: true, userId: true },
+      });
+      if (current?.primaryEmail?.toLowerCase() === email.toLowerCase()) return;
+      ownUserId = current?.userId ?? null;
+    }
+    const [employee, user] = await Promise.all([
+      this.prisma.employee.findFirst({
+        where: {
+          tenantId,
+          primaryEmail: sameEmail,
+          deletedAt: null,
+          ...(employeeId && { id: { not: employeeId } }),
+        },
+        select: { id: true },
+      }),
+      this.prisma.user.findFirst({
+        where: {
+          tenantId,
+          email: sameEmail,
+          deletedAt: null,
+          ...(ownUserId && { id: { not: ownUserId } }),
+        },
+        select: { id: true },
+      }),
+    ]);
+    if (employee || user) {
+      throw new ConflictException(
+        'This email address is already used by another person in this workspace',
+      );
+    }
   }
 
   /**

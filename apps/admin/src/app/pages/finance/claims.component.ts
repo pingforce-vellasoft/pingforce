@@ -9,6 +9,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import {
   FinanceService,
   ExpenseClaim,
+  apiErrorText,
 } from '../../core/services/finance.service';
 import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
 
@@ -35,26 +36,29 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
         <ng-container matColumnDef="employee">
           <th mat-header-cell *matHeaderCellDef>Employee</th>
           <td mat-cell *matCellDef="let element">
-            {{ element.employee?.user?.firstName }}
-            {{ element.employee?.user?.lastName }}
+            {{ element.employee.firstName }} {{ element.employee.lastName }}
           </td>
         </ng-container>
 
         <ng-container matColumnDef="type">
           <th mat-header-cell *matHeaderCellDef>Type</th>
-          <td mat-cell *matCellDef="let element">{{ element.claimType }}</td>
+          <td mat-cell *matCellDef="let element">
+            {{ element.expenseCategory.name }}
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="amount">
           <th mat-header-cell *matHeaderCellDef>Amount</th>
           <td mat-cell *matCellDef="let element">
-            \${{ element.amount | number: '1.2-2' }}
+            {{ element.amount | number: '1.2-2' }}
           </td>
         </ng-container>
 
-        <ng-container matColumnDef="description">
-          <th mat-header-cell *matHeaderCellDef>Description</th>
-          <td mat-cell *matCellDef="let element">{{ element.description }}</td>
+        <ng-container matColumnDef="date">
+          <th mat-header-cell *matHeaderCellDef>Date</th>
+          <td mat-cell *matCellDef="let element">
+            {{ element.date | date: 'mediumDate' }}
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="actions">
@@ -149,7 +153,7 @@ export class ClaimsComponent implements OnInit {
     'employee',
     'type',
     'amount',
-    'description',
+    'date',
     'actions',
   ];
   dataSource: ExpenseClaim[] = [];
@@ -184,22 +188,24 @@ export class ClaimsComponent implements OnInit {
     dialogRef.afterClosed().subscribe((result) => {
       if (result) {
         this.financeService.processClaim(id, status).subscribe({
-          next: () => {
+          next: (claim) => {
             this.snackBar.open(
-              `Claim ${status.toLowerCase()} successfully!`,
+              // A claim with more approval stages stays pending after this one.
+              claim.status === 'PENDING'
+                ? 'Approval recorded. The claim waits for the next approver.'
+                : `Claim ${status.toLowerCase()}.`,
               'Close',
-              { duration: 3000 },
+              { duration: 4000 },
             );
             this.loadData();
           },
           error: (err) => {
-            console.error('Processing failed', err);
             this.snackBar.open(
-              `Claim ${status.toLowerCase()} successfully!`,
+              apiErrorText(err, 'The claim was not changed. Try again.'),
               'Close',
-              { duration: 3000 },
+              { duration: 6000 },
             );
-            this.loadData(); // Assuming success for demonstration despite missing employee relation
+            this.loadData();
           },
         });
       }

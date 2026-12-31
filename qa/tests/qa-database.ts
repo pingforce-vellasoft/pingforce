@@ -9,7 +9,20 @@ export const canEditDatabase = process.env.QA_OUTAGE_TESTS === 'true';
 export function expireCodes(email: string): void {
   if (!/^[a-z0-9-]+@qa\.pingforce\.test$/.test(email))
     throw new Error('Only synthetic QA accounts');
-  const sql = `UPDATE otp_codes SET "expiresAt" = "createdAt" WHERE "usedAt" IS NULL AND "userId" IN (SELECT id FROM users WHERE email = '${email}')`;
+  update(
+    `UPDATE otp_codes SET "expiresAt" = "createdAt" WHERE "usedAt" IS NULL AND "userId" IN (SELECT id FROM users WHERE email = '${email}')`,
+  );
+}
+
+/** Moves a fault's deadline to before now, as if its time had run out. */
+export function passDeadline(faultId: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(faultId)) throw new Error('Not a fault id');
+  update(
+    `UPDATE faults SET "slaDeadline" = "createdAt" - INTERVAL '1 hour' WHERE id = '${faultId}'`,
+  );
+}
+
+function update(sql: string): void {
   const result = execFileSync(
     'docker',
     [
@@ -24,5 +37,5 @@ export function expireCodes(email: string): void {
     { encoding: 'utf8', timeout: 30_000 },
   );
   if (!/UPDATE [1-9]/.test(result))
-    throw new Error(`No code to expire: ${result}`);
+    throw new Error(`Nothing was changed: ${result}`);
 }

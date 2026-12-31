@@ -320,16 +320,18 @@ export class AttendanceService {
 
     const where: any = { tenantId: user.tenantId, ...scopeWhere };
 
-    if (search) {
+    // Search the employee record, not the login profile: an employee without a
+    // login has no profile. Every word must match, so "gate walker" works too.
+    const terms = (search ?? '').trim().split(/\s+/).filter(Boolean);
+    if (terms.length > 0) {
       where.employee = {
-        user: {
-          profile: {
-            OR: [
-              { firstName: { contains: search, mode: 'insensitive' } },
-              { lastName: { contains: search, mode: 'insensitive' } },
-            ],
-          },
-        },
+        AND: terms.map((term) => ({
+          OR: [
+            { firstName: { contains: term, mode: 'insensitive' } },
+            { lastName: { contains: term, mode: 'insensitive' } },
+            { employeeCode: { contains: term, mode: 'insensitive' } },
+          ],
+        })),
       };
     }
 
@@ -342,16 +344,7 @@ export class AttendanceService {
       } else if (sortBy === 'checkOut') {
         orderBy = { punchOut: direction };
       } else if (sortBy === 'employee') {
-        // Sorting by nested fields in Prisma requires specific syntax
-        orderBy = {
-          employee: {
-            user: {
-              profile: {
-                firstName: direction,
-              },
-            },
-          },
-        };
+        orderBy = { employee: { firstName: direction } };
       }
     }
 

@@ -5,26 +5,26 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatBadgeModule } from '@angular/material/badge';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { AuthService } from '../../core/auth/auth.service';
 import { WorkforceService } from '../../core/services/workforce.service';
 import { EmployeeCreateDialogComponent } from '../workforce/dialogs/employee-create-dialog.component';
 import { CustomerCreateDialogComponent } from '../customers/customer-create-dialog.component';
+import {
+  KpiSummary,
+  ReportsApiService,
+} from '../../core/services/reports.service';
+import {
+  FeedNotification,
+  NotificationFeedService,
+  portalRoute,
+} from '../../core/services/notification-feed.service';
+import { KpiTile, buildKpiTiles } from './dashboard-kpis';
 
 // Structure mirrors the mobile dashboard (DASHBOARD_SPEC.md): greeting header,
-// horizontal KPI row, quick-actions grid, and an activity feed — adapted with
-// admin-appropriate content. Data is illustrative until dashboard APIs land,
-// matching the mobile screen which is likewise stubbed.
-
-interface KpiTile {
-  readonly id: string;
-  readonly icon: string;
-  readonly value: string;
-  readonly label: string;
-  readonly trendLabel?: string;
-  readonly severity: 'normal' | 'warning' | 'critical';
-  readonly route: string;
-}
+// horizontal KPI row, quick-actions grid, and the user's notifications. Every
+// figure comes from the API; nothing here may be filled in with sample data.
 
 interface QuickAction {
   readonly id: string;
@@ -32,14 +32,6 @@ interface QuickAction {
   readonly icon: string;
   readonly highlighted?: boolean;
   readonly action: () => void;
-}
-
-interface ActivityItem {
-  readonly icon: string;
-  readonly tone: 'primary' | 'warning' | 'success' | 'danger';
-  readonly title: string;
-  readonly subtitle?: string;
-  readonly time: string;
 }
 
 @Component({
@@ -52,6 +44,7 @@ interface ActivityItem {
     MatIconModule,
     MatButtonModule,
     MatBadgeModule,
+    MatMenuModule,
     MatDialogModule,
   ],
   template: `
@@ -105,17 +98,44 @@ interface ActivityItem {
           mat-icon-button
           class="bell"
           aria-label="Notifications"
-          matBadge="3"
+          [matMenuTriggerFor]="notifications"
+          (menuOpened)="feed.load()"
+          [matBadge]="feed.unread()"
+          [matBadgeHidden]="feed.unread() === 0"
           matBadgeColor="warn"
           matBadgeSize="small"
         >
           <mat-icon>notifications</mat-icon>
         </button>
+        <mat-menu #notifications="matMenu">
+          @for (item of feed.items(); track item.id) {
+            <button mat-menu-item (click)="open(item)">
+              <mat-icon>{{ feedIcon(item) }}</mat-icon>
+              <span [style.font-weight]="item.isRead ? 400 : 700">{{
+                item.title
+              }}</span>
+            </button>
+          } @empty {
+            <button mat-menu-item disabled>
+              {{
+                feed.failed()
+                  ? 'Could not load notifications'
+                  : 'No notifications'
+              }}
+            </button>
+          }
+          @if (feed.unread() > 0) {
+            <button mat-menu-item (click)="feed.markAllRead()">
+              <mat-icon>done_all</mat-icon>
+              <span>Mark all as read</span>
+            </button>
+          }
+        </mat-menu>
       </header>
 
       <!-- ── KPI cards: responsive grid, first tile is the hero ──────────── -->
       <section class="kpi-grid">
-        @for (kpi of kpiCards; track kpi.id; let first = $first) {
+        @for (kpi of kpiCards(); track kpi.id; let first = $first) {
           <div
             class="kpi-tile glass-card"
             [class.hero]="first"
@@ -143,6 +163,10 @@ interface ActivityItem {
         }
       </section>
 
+      @if (kpiError()) {
+        <p class="kpi-error" role="status">{{ kpiError() }}</p>
+      }
+
       <!-- ── Quick Actions grid ──────────────────────────────────────────── -->
       <section class="section">
         <div class="section-header">
@@ -164,43 +188,43 @@ interface ActivityItem {
         </div>
       </section>
 
-      <!-- ── Today's Activity feed ───────────────────────────────────────── -->
+      <!-- ── The user's own notifications ────────────────────────────────── -->
       <section class="section">
         <div class="section-header">
-          <h2>Today's Activity</h2>
-          <button
-            mat-button
-            color="primary"
-            routerLink="/dashboard/workforce/attendance"
-          >
-            See All
-          </button>
+          <h2>Latest Notifications</h2>
         </div>
         <div class="feed glass-card">
-          @for (item of activity; track item.title; let last = $last) {
-            <div
-              class="feed-row"
-              [class]="'rail-' + item.tone"
+          @for (item of feed.items(); track item.id; let last = $last) {
+            <button
+              type="button"
+              class="feed-row rail-primary"
               [class.no-border]="last"
+              (click)="open(item)"
             >
-              <span class="feed-icon" [class]="'tone-' + item.tone">
-                <mat-icon>{{ item.icon }}</mat-icon>
+              <span class="feed-icon tone-primary">
+                <mat-icon>{{ feedIcon(item) }}</mat-icon>
               </span>
               <div class="feed-text">
                 <p class="feed-title">{{ item.title }}</p>
-                @if (item.subtitle) {
-                  <p class="feed-sub">{{ item.subtitle }}</p>
+                @if (item.body) {
+                  <p class="feed-sub">{{ item.body }}</p>
                 }
               </div>
               <span class="feed-time">
                 <mat-icon class="clock">schedule</mat-icon>
-                {{ item.time }}
+                {{ item.createdAt | date: 'd MMM, h:mm a' }}
               </span>
-            </div>
+            </button>
           } @empty {
             <div class="feed-empty">
               <mat-icon>inbox</mat-icon>
-              <p>No activity yet today</p>
+              <p>
+                {{
+                  feed.failed()
+                    ? 'Could not load notifications'
+                    : 'No notifications yet'
+                }}
+              </p>
             </div>
           }
         </div>
@@ -292,6 +316,21 @@ interface ActivityItem {
           align-self: stretch;
           justify-content: space-between;
         }
+      }
+
+      .kpi-error {
+        margin: 0;
+        font-size: 13px;
+        color: #fcd34d;
+      }
+      button.feed-row {
+        width: 100%;
+        border-top: 0;
+        border-right: 0;
+        background: transparent;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
       }
 
       /* ── Header ── */
@@ -694,6 +733,12 @@ export class DashboardOverviewComponent implements OnInit {
   private auth = inject(AuthService);
   private router = inject(Router);
   private workforce = inject(WorkforceService);
+  private reports = inject(ReportsApiService);
+  readonly feed = inject(NotificationFeedService);
+
+  private readonly summary = signal<KpiSummary | null>(null);
+  readonly kpiError = signal('');
+  readonly kpiCards = computed<KpiTile[]>(() => buildKpiTiles(this.summary()));
 
   today = this.formatDate(new Date());
 
@@ -714,6 +759,16 @@ export class DashboardOverviewComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    this.feed.load();
+    this.reports.getKpis().subscribe({
+      next: (summary) => this.summary.set(summary),
+      error: (err: { status?: number }) =>
+        this.kpiError.set(
+          err.status === 403
+            ? 'Your role cannot see reports, so the figures are hidden.'
+            : 'Could not load the figures. Reload the page to try again.',
+        ),
+    });
     // Only bother checking geofences when the module is actually enabled.
     if (!this.auth.currentUser()?.isAttendanceEnabled) return;
     this.nudgeDismissed.set(this.readDismissed());
@@ -763,54 +818,6 @@ export class DashboardOverviewComponent implements OnInit {
     if (h >= 17 && h < 21) return '🌆';
     return '🌙';
   });
-
-  readonly kpiCards: KpiTile[] = [
-    {
-      id: 'workforce',
-      icon: 'groups',
-      value: '1,248',
-      label: 'Total Workforce',
-      trendLabel: '+12% this month',
-      severity: 'normal',
-      route: '/dashboard/workforce/employees',
-    },
-    {
-      id: 'leaves',
-      icon: 'event_busy',
-      value: '24',
-      label: 'Pending Leaves',
-      trendLabel: '5 need review',
-      severity: 'warning',
-      route: '/dashboard/workforce/leaves',
-    },
-    {
-      id: 'attendance',
-      icon: 'access_time',
-      value: '96%',
-      label: 'Attendance Today',
-      trendLabel: 'On Track',
-      severity: 'normal',
-      route: '/dashboard/workforce/attendance',
-    },
-    {
-      id: 'customers',
-      icon: 'apartment',
-      value: '312',
-      label: 'Active Customers',
-      trendLabel: '+8 new',
-      severity: 'normal',
-      route: '/dashboard/customers',
-    },
-    {
-      id: 'visits',
-      icon: 'where_to_vote',
-      value: '47',
-      label: 'Field Visits',
-      trendLabel: '3 overdue',
-      severity: 'critical',
-      route: '/dashboard/workforce/visits',
-    },
-  ];
 
   readonly quickActions: QuickAction[] = [
     {
@@ -864,35 +871,22 @@ export class DashboardOverviewComponent implements OnInit {
     },
   ];
 
-  readonly activity: ActivityItem[] = [
-    {
-      icon: 'person_add',
-      tone: 'primary',
-      title: 'Sarah Jenkins joined Engineering',
-      subtitle: 'New employee onboarded',
-      time: '10 minutes ago',
-    },
-    {
-      icon: 'flight_takeoff',
-      tone: 'warning',
-      title: 'Mike Ross submitted a leave request',
-      subtitle: 'Awaiting approval',
-      time: '1 hour ago',
-    },
-    {
-      icon: 'check_circle',
-      tone: 'success',
-      title: 'Jessica Pearson approved payroll cycle',
-      time: '3 hours ago',
-    },
-    {
-      icon: 'error_outline',
-      tone: 'danger',
-      title: 'SLA breached on Ticket #492',
-      subtitle: 'Requires immediate attention',
-      time: '5 hours ago',
-    },
-  ];
+  open(item: FeedNotification): void {
+    this.feed.markRead(item);
+    const route = portalRoute(item.deepLinkRoute);
+    if (route) this.go(route);
+  }
+
+  feedIcon(item: FeedNotification): string {
+    const icons: Record<string, string> = {
+      ATTENDANCE: 'access_time',
+      FAULT: 'report_problem',
+      LEAVE: 'event_busy',
+      VISIT: 'where_to_vote',
+      LEAD: 'person_search',
+    };
+    return icons[item.category] ?? 'notifications';
+  }
 
   openEmployee() {
     this.dialog.open(EmployeeCreateDialogComponent, {
@@ -914,7 +908,7 @@ export class DashboardOverviewComponent implements OnInit {
   trendIcon(kpi: KpiTile): string {
     if (kpi.severity === 'critical') return 'error_outline';
     if (kpi.severity === 'warning') return 'schedule';
-    return 'trending_up';
+    return 'info';
   }
 
   private formatDate(d: Date): string {

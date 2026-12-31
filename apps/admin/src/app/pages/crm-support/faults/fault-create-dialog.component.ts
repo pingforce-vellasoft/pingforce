@@ -16,6 +16,8 @@ import {
   FAULT_PRIORITIES,
   FaultPriority,
   FaultService,
+  FaultCustomer,
+  faultCustomerName,
 } from '../../../core/services/fault.service';
 
 /**
@@ -169,9 +171,7 @@ export class FaultCreateDialogComponent implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<FaultCreateDialogComponent>);
 
   readonly priorities = FAULT_PRIORITIES;
-  readonly customers = signal<
-    { id: string; name?: string; companyName?: string }[]
-  >([]);
+  readonly customers = signal<FaultCustomer[]>([]);
   readonly users = signal<AssignableUser[]>([]);
   readonly saving = signal(false);
 
@@ -219,9 +219,7 @@ export class FaultCreateDialogComponent implements OnInit {
     );
   }
 
-  customerName(c: { name?: string; companyName?: string; id: string }): string {
-    return c.companyName ?? c.name ?? c.id;
-  }
+  readonly customerName = faultCustomerName;
 
   userName(u: AssignableUser): string {
     const name = `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim();

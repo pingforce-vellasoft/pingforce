@@ -18,6 +18,7 @@ interface PrismaMock {
   employee: { findUnique: jest.Mock };
   employeeLocation: { createMany: jest.Mock; findMany: jest.Mock };
   latestEmployeeLocation: { findMany: jest.Mock };
+  attendanceSession: { findMany: jest.Mock };
   $executeRaw: jest.Mock;
   $transaction: jest.Mock;
 }
@@ -27,6 +28,7 @@ function makeService(opts: {
   scope?: ResolvedDataScope;
   createdCount?: number;
   liveRows?: unknown[];
+  openSessions?: { employeeId: string }[];
   trailPoints?: unknown[];
 }) {
   const prisma: PrismaMock = {
@@ -48,6 +50,9 @@ function makeService(opts: {
     },
     latestEmployeeLocation: {
       findMany: jest.fn().mockResolvedValue(opts.liveRows ?? []),
+    },
+    attendanceSession: {
+      findMany: jest.fn().mockResolvedValue(opts.openSessions ?? []),
     },
     // Tagged-template raw upsert — return affected-row count.
     $executeRaw: jest.fn().mockResolvedValue(1),
@@ -214,6 +219,25 @@ describe('TrackingService.getLive', () => {
     expect(res.data[0]).toEqual(
       expect.objectContaining({ employeeId: 'e1', name: 'Ada Lovelace' }),
     );
+  });
+
+  it('counts only people with an open attendance session as on duty', async () => {
+    const row = (employeeId: string) => ({ employeeId, employee: null });
+    const { service, prisma } = makeService({
+      liveRows: [row('e1'), row('e2')],
+      openSessions: [{ employeeId: 'e2' }],
+    });
+    const res = await service.getLive(user);
+    expect(res.data.map((r) => [r.employeeId, r.onDuty])).toEqual([
+      ['e1', false],
+      ['e2', true],
+    ]);
+    expect(prisma.attendanceSession.findMany.mock.calls[0][0].where).toEqual({
+      tenantId: 't1',
+      employeeId: { in: ['e1', 'e2'] },
+      punchOut: null,
+      deletedAt: null,
+    });
   });
 
   it('restricts the where clause to scoped employee ids for a manager', async () => {

@@ -5,6 +5,8 @@ import { Observable } from 'rxjs';
 /** Latest known position of a field operator (GET /tracking/live). */
 export interface LiveOperator {
   employeeId: string;
+  /** Has an open attendance session; false means this is only a last position. */
+  onDuty: boolean;
   employeeCode: string | null;
   name: string;
   latitude: number;

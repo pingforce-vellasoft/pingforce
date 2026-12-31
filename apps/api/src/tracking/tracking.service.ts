@@ -157,9 +157,26 @@ export class TrackingService {
       },
     });
 
+    // The position table keeps each person's last point for good, so a row does
+    // not mean "working now". Only an open attendance session does.
+    const open =
+      rows.length === 0
+        ? []
+        : await this.prisma.attendanceSession.findMany({
+            where: {
+              tenantId: user.tenantId,
+              employeeId: { in: rows.map((r) => r.employeeId) },
+              punchOut: null,
+              deletedAt: null,
+            },
+            select: { employeeId: true },
+          });
+    const onDuty = new Set(open.map((s) => s.employeeId));
+
     return {
       data: rows.map((r) => ({
         employeeId: r.employeeId,
+        onDuty: onDuty.has(r.employeeId),
         employeeCode: r.employee?.employeeCode ?? null,
         name: [r.employee?.firstName, r.employee?.lastName]
           .filter(Boolean)

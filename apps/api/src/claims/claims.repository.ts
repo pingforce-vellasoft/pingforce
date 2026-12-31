@@ -34,7 +34,11 @@ export class ClaimsRepository extends PrismaRepository<
       },
       include: {
         expenseCategory: true,
+        employee: {
+          select: { firstName: true, lastName: true, employeeCode: true },
+        },
       },
+      orderBy: { createdAt: 'asc' },
       skip,
       take,
     });
