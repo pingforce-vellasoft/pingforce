@@ -28,6 +28,7 @@ import {
   FaultPriority,
   FaultService,
   FaultStatus,
+  faultCustomerName,
 } from '../../../core/services/fault.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { FaultCreateDialogComponent } from './fault-create-dialog.component';
@@ -841,7 +842,7 @@ export class FaultListComponent implements OnInit {
   }
 
   customerName(fault: Fault): string {
-    return fault.customer?.companyName ?? fault.customer?.name ?? '—';
+    return faultCustomerName(fault.customer);
   }
 
   assigneeName(fault: Fault): string {

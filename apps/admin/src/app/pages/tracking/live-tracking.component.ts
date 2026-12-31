@@ -72,7 +72,7 @@ const POLL_MS = 20_000;
 
       <div class="stats-row">
         <div class="stat-tile blue">
-          <span class="stat-value">{{ operators().length }}</span>
+          <span class="stat-value">{{ onDutyCount() }}</span>
           <span class="stat-label">On duty</span>
         </div>
         <div class="stat-tile">
@@ -97,7 +97,7 @@ const POLL_MS = 20_000;
             </div>
             <div class="legend-item">
               <span class="dot" [style.background]="STALE_COLOR"></span>
-              Stale (&gt;5m)
+              Stale (&gt;5m) or off duty
             </div>
             <div class="legend-item">
               <span class="line" [style.background]="TRAIL_COLOR"></span>
@@ -117,6 +117,10 @@ const POLL_MS = 20_000;
             <div class="detail-row">
               <span class="label">Code</span
               ><span>{{ op.employeeCode || '—' }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="label">Status</span
+              ><span>{{ op.onDuty ? 'On duty' : 'Off duty' }}</span>
             </div>
             <div class="detail-row">
               <span class="label">Last fix</span
@@ -366,7 +370,12 @@ export class LiveTrackingComponent implements AfterViewInit, OnDestroy {
   readonly loading = signal(false);
   readonly lastRefreshed = signal<Date | null>(null);
   readonly staleCount = computed(
-    () => this.operators().filter((o) => this.isStale(o.capturedAt)).length,
+    () =>
+      this.operators().filter((o) => o.onDuty && this.isStale(o.capturedAt))
+        .length,
+  );
+  readonly onDutyCount = computed(
+    () => this.operators().filter((o) => o.onDuty).length,
   );
 
   private map: L.Map | null = null;
@@ -438,7 +447,7 @@ export class LiveTrackingComponent implements AfterViewInit, OnDestroy {
     const bounds: L.LatLngExpression[] = [];
 
     for (const op of this.operators()) {
-      const stale = this.isStale(op.capturedAt);
+      const stale = !op.onDuty || this.isStale(op.capturedAt);
       bounds.push([op.latitude, op.longitude]);
       L.circleMarker([op.latitude, op.longitude], {
         radius: 9,
@@ -449,7 +458,7 @@ export class LiveTrackingComponent implements AfterViewInit, OnDestroy {
       })
         .bindTooltip(
           `${op.name || op.employeeCode || 'Operator'}${
-            stale ? ' (stale)' : ''
+            !op.onDuty ? ' (off duty)' : stale ? ' (stale)' : ''
           }`,
         )
         .on('click', () => this.selectOperator(op))

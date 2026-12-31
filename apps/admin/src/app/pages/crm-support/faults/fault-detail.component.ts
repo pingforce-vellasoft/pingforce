@@ -14,6 +14,7 @@ import {
   FaultAttachment,
   FaultService,
   FaultTimelineEntry,
+  faultCustomerName,
 } from '../../../core/services/fault.service';
 import { FaultAssignDialogComponent } from './fault-assign-dialog.component';
 import { FaultStatusDialogComponent } from './fault-status-dialog.component';
@@ -846,8 +847,7 @@ export class FaultDetailComponent implements OnInit {
   }
 
   customerName(): string {
-    const c = this.fault()?.customer;
-    return c?.companyName ?? c?.name ?? '—';
+    return faultCustomerName(this.fault()?.customer);
   }
 
   assigneeName(): string {

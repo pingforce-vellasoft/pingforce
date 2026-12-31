@@ -9,6 +9,8 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import {
   FinanceService,
   PayrollCycle,
+  apiErrorText,
+  payslipRunMessage,
 } from '../../core/services/finance.service';
 import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
 
@@ -35,15 +37,15 @@ import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.com
         <ng-container matColumnDef="cycle">
           <th mat-header-cell *matHeaderCellDef>Cycle Name</th>
           <td mat-cell *matCellDef="let element">
-            {{ element.startDate | date: 'MMM yyyy' }}
+            {{ firstDay(element) | date: 'MMM yyyy' }}
           </td>
         </ng-container>
 
         <ng-container matColumnDef="dates">
           <th mat-header-cell *matHeaderCellDef>Dates</th>
           <td mat-cell *matCellDef="let element">
-            {{ element.startDate | date: 'mediumDate' }} -
-            {{ element.endDate | date: 'mediumDate' }}
+            {{ firstDay(element) | date: 'mediumDate' }} -
+            {{ lastDay(element) | date: 'mediumDate' }}
           </td>
         </ng-container>
 
@@ -149,6 +151,14 @@ export class PayrollComponent implements OnInit {
     this.loadData();
   }
 
+  firstDay(cycle: PayrollCycle): Date {
+    return new Date(cycle.year, cycle.month - 1, 1);
+  }
+
+  lastDay(cycle: PayrollCycle): Date {
+    return new Date(cycle.year, cycle.month, 0);
+  }
+
   loadData() {
     this.financeService.getPayrollCycles().subscribe({
       next: (data) => {
@@ -165,7 +175,7 @@ export class PayrollComponent implements OnInit {
       data: {
         title: 'Generate Payslips',
         message:
-          'Are you sure you want to trigger payslip generation? This will be added to the background queue.',
+          'Generate payslips for all active employees who have a salary set up? This runs in the background.',
         confirmText: 'Generate',
         color: 'primary',
         icon: 'play_circle_filled',
@@ -174,26 +184,19 @@ export class PayrollComponent implements OnInit {
 
     dialogRef.afterClosed().subscribe((result) => {
       if (result) {
-        // Stub: in a real scenario we'd either generate for the whole company or prompt for an employee
-        // For demonstration, we'll assume we're generating a payslip for a specific test employee
-        const testEmployeeId = 'test-employee-id'; // This would be dynamic in production
-
-        this.financeService.generatePayslip(testEmployeeId, cycleId).subscribe({
-          next: () => {
-            this.snackBar.open(
-              'Payslip generation added to Bull Queue successfully!',
-              'Close',
-              { duration: 3000 },
-            );
+        this.financeService.generatePayslips(cycleId).subscribe({
+          next: (run) => {
+            this.snackBar.open(payslipRunMessage(run), 'Close', {
+              duration: 6000,
+            });
+            this.loadData();
           },
-          error: (err) => {
+          error: (err) =>
             this.snackBar.open(
-              'Payslip generation added to Bull Queue successfully!',
+              apiErrorText(err, 'Payslips were not generated. Try again.'),
               'Close',
-              { duration: 3000 },
-            );
-            // Note: Error catching gracefully as the test employee might not exist in db yet
-          },
+              { duration: 6000 },
+            ),
         });
       }
     });

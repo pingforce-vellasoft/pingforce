@@ -70,6 +70,15 @@ export class PayrollController {
     );
   }
 
+  @Post('cycle/:cycleId/generate-payslips')
+  @RequirePermission('PAYROLL', 'CREATE')
+  generateCyclePayslips(
+    @CurrentTenant() tenantId: string,
+    @Param('cycleId') cycleId: string,
+  ) {
+    return this.payrollService.generateCyclePayslips(tenantId, cycleId);
+  }
+
   @Post('generate-payslip')
   @RequirePermission('PAYROLL', 'CREATE')
   generatePayslip(

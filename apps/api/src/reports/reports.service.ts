@@ -228,14 +228,13 @@ export class ReportsService {
       ...(query.customerId && { customerId: query.customerId }),
     };
 
-    const [byStatus, total, escalated] = await Promise.all([
+    const [byStatus, total] = await Promise.all([
       this.prisma.fault.groupBy({
         by: ['status'],
         where,
         _count: { _all: true },
       }),
       this.prisma.fault.count({ where }),
-      this.prisma.fault.count({ where: { ...where, isEscalated: true } }),
     ]);
 
     const customerFilter = query.customerId
@@ -257,6 +256,22 @@ export class ReportsService {
         ${scopeFilter} ${customerFilter};
     `;
 
+    // Breached = finished after its deadline, or still open past it. Not
+    // isEscalated: a fault can be escalated by hand and still finish in time.
+    // Time on hold is already added to slaDeadline when the fault resumes.
+    const breaches = await this.prisma.$queryRaw<{ count: number }[]>`
+      SELECT COUNT(*)::int AS "count"
+      FROM "faults"
+      WHERE "tenantId" = ${tenantId} AND "deletedAt" IS NULL
+        AND "slaDeadline" IS NOT NULL
+        AND (CASE WHEN "status" IN ('RESOLVED', 'CLOSED')
+              THEN COALESCE("resolvedAt", "closedAt")
+              ELSE ${new Date()} END) > "slaDeadline"
+        AND "createdAt" >= ${range.from} AND "createdAt" <= ${range.to}
+        ${scopeFilter} ${customerFilter};
+    `;
+    const breached = breaches[0]?.count ?? 0;
+
     const statusMap = Object.fromEntries(
       byStatus.map((s) => [s.status, s._count._all]),
     );
@@ -277,8 +292,8 @@ export class ReportsService {
       byStatus: statusMap,
       open,
       closed,
-      slaBreached: escalated,
-      slaComplianceRate: total > 0 ? this.rate(total - escalated, total) : null,
+      slaBreached: breached,
+      slaComplianceRate: total > 0 ? this.rate(total - breached, total) : null,
       avgResolutionHours: resolution[0]?.avgHours ?? null,
     };
   }
@@ -361,7 +376,9 @@ export class ReportsService {
           presentToday: 0,
           attendanceRate: null,
         },
-        visits: { active: 0, completedToday: 0 },
+        visits: { active: 0, completedToday: 0, overdue: 0 },
+        leaves: { pending: 0 },
+        customers: null,
         faults: { open: 0, slaBreached: 0 },
         leads: {
           newLast30Days: 0,
@@ -374,8 +391,8 @@ export class ReportsService {
     // to another (DataScope.md §15).
     const cacheKey =
       scope.kind === 'ALL'
-        ? `reports_kpis_${tenantId}`
-        : `reports_kpis_${tenantId}_${requesterUserId}`;
+        ? `reports_kpis_v2_${tenantId}`
+        : `reports_kpis_v2_${tenantId}_${requesterUserId}`;
     const cached = await this.cacheManager.get(cacheKey);
     if (cached) return cached;
 
@@ -402,6 +419,9 @@ export class ReportsService {
       breachedFaults,
       newLeads30d,
       converted30d,
+      overdueVisits,
+      pendingLeaves,
+      activeCustomers,
     ] = await Promise.all([
       this.prisma.employee.count({
         where: { tenantId, ...employeeScope, employmentStatus: 'ACTIVE' },
@@ -440,7 +460,7 @@ export class ReportsService {
         where: {
           tenantId,
           ...faultScope,
-          isEscalated: true,
+          slaDeadline: { lt: new Date() },
           status: { in: [...ACTIVE_STATES] },
         },
       }),
@@ -450,6 +470,27 @@ export class ReportsService {
       this.prisma.lead.count({
         where: { tenantId, ...leadScope, convertedAt: { gte: last30 } },
       }),
+      this.prisma.visit.count({
+        where: {
+          tenantId,
+          ...visitScope,
+          status: { in: ['PLANNED', 'ASSIGNED', 'ACCEPTED'] },
+          plannedStartAt: { lt: today },
+        },
+      }),
+      this.prisma.leaveRequest.count({
+        where: {
+          tenantId,
+          ...employeeIdScope,
+          status: 'PENDING',
+          deletedAt: null,
+        },
+      }),
+      // Customers belong to the workspace, not to a team: a team-scoped caller
+      // gets no figure rather than one that looks like their own.
+      scope.kind === 'ALL'
+        ? this.prisma.customer.count({ where: { tenantId, status: 'ACTIVE' } })
+        : Promise.resolve(null),
     ]);
 
     const summary = {
@@ -459,7 +500,13 @@ export class ReportsService {
         presentToday,
         attendanceRate: this.rate(presentToday, activeEmployees),
       },
-      visits: { active: activeVisits, completedToday: completedVisitsToday },
+      visits: {
+        active: activeVisits,
+        completedToday: completedVisitsToday,
+        overdue: overdueVisits,
+      },
+      leaves: { pending: pendingLeaves },
+      customers: activeCustomers === null ? null : { active: activeCustomers },
       faults: { open: openFaults, slaBreached: breachedFaults },
       leads: {
         newLast30Days: newLeads30d,

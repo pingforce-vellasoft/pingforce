@@ -654,7 +654,6 @@ export class RbacService {
   async deleteRole(tenantId: string, roleId: string) {
     const role = await this.prisma.role.findFirst({
       where: { id: roleId, tenantId },
-      include: { _count: { select: { users: true } } },
     });
 
     if (!role) {
@@ -665,7 +664,18 @@ export class RbacService {
       throw new ForbiddenException('Cannot delete system roles');
     }
 
-    if (role._count.users > 0) {
+    // The login of a deleted employee keeps its role but can never be used or
+    // reassigned, so it must not hold the role forever. Deleting the role
+    // clears it from those logins (users.roleId is ON DELETE SET NULL).
+    const users = await this.prisma.user.count({
+      where: {
+        tenantId,
+        roleId,
+        deletedAt: null,
+        NOT: { employee: { is: { deletedAt: { not: null } } } },
+      },
+    });
+    if (users > 0) {
       throw new ConflictException(
         'Cannot delete a role that is assigned to users. Reassign users first.',
       );

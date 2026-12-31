@@ -9,7 +9,10 @@ export interface KpiSummary {
     presentToday: number;
     attendanceRate: number | null;
   };
-  visits: { active: number; completedToday: number };
+  visits: { active: number; completedToday: number; overdue: number };
+  leaves: { pending: number };
+  /** Null for a caller who sees only a team: customers are not team data. */
+  customers: { active: number } | null;
   faults: { open: number; slaBreached: number };
   leads: {
     newLast30Days: number;

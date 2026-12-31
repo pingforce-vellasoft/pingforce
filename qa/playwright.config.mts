@@ -31,6 +31,7 @@ export default defineConfig({
     {
       name: 'api',
       testMatch: [
+        /portal-data\.spec\.ts/,
         /api\.spec\.ts/,
         /platform\.spec\.ts/,
         /tenant-isolation\.spec\.ts/,

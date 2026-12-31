@@ -33,6 +33,14 @@ import {
   VisitEmployee,
   VisitsService,
 } from '../../core/services/visits.service';
+import {
+  AttendanceLogRow,
+  durationClass,
+  durationLabel,
+  employeeInitials,
+  employeeName,
+} from './attendance-log-row';
+
 @Component({
   selector: 'app-attendance-logs',
   standalone: true,
@@ -82,7 +90,7 @@ import {
             </th>
             <td mat-cell *matCellDef="let element">
               <div class="employee-cell">
-                <div class="avatar">{{ getInitials(element.employee) }}</div>
+                <div class="avatar">{{ getInitials(element) }}</div>
                 <div class="emp-details">
                   <a
                     [routerLink]="[
@@ -137,10 +145,10 @@ import {
             <td mat-cell *matCellDef="let element">
               <div class="cell-content date-cell">
                 <div class="time-main">
-                  {{ element.checkInTime | date: 'shortTime' }}
+                  {{ element.punchIn | date: 'shortTime' }}
                 </div>
                 <div class="time-sub">
-                  {{ element.checkInTime | date: 'mediumDate' }}
+                  {{ element.punchIn | date: 'mediumDate' }}
                 </div>
               </div>
             </td>
@@ -152,12 +160,12 @@ import {
             </th>
             <td mat-cell *matCellDef="let element">
               <div class="cell-content date-cell">
-                @if (element.checkOutTime) {
+                @if (element.punchOut) {
                   <div class="time-main">
-                    {{ element.checkOutTime | date: 'shortTime' }}
+                    {{ element.punchOut | date: 'shortTime' }}
                   </div>
                   <div class="time-sub">
-                    {{ element.checkOutTime | date: 'mediumDate' }}
+                    {{ element.punchOut | date: 'mediumDate' }}
                   </div>
                 } @else {
                   <span class="badge method-badge">
@@ -684,7 +692,7 @@ export class AttendanceLogsComponent implements OnInit, AfterViewInit {
     'hours',
     'actions',
   ];
-  dataSource: any[] = [];
+  dataSource: AttendanceLogRow[] = [];
 
   totalRecords = 0;
   pageSize = 10;
@@ -748,73 +756,13 @@ export class AttendanceLogsComponent implements OnInit, AfterViewInit {
       });
   }
 
-  getName(element: any): string {
-    const first = element.employee?.user?.profile?.firstName || 'Unknown';
-    const last = element.employee?.user?.profile?.lastName || 'User';
-    return `${first} ${last}`;
-  }
+  readonly getName = employeeName;
+  readonly getInitials = employeeInitials;
+  readonly calculateHours = durationLabel;
+  readonly getDurationClass = durationClass;
 
-  getInitials(employee: any): string {
-    const first = employee?.user?.profile?.firstName || 'U';
-    const last = employee?.user?.profile?.lastName || 'U';
-    return `${first[0]}${last[0]}`.toUpperCase();
-  }
-
-  calculateHours(log: any): string {
-    let totalMs = 0;
-    if (log.checkInTime && log.checkOutTime) {
-      totalMs =
-        new Date(log.checkOutTime).getTime() -
-        new Date(log.checkInTime).getTime();
-    } else if (log.sessions && log.sessions.length > 0) {
-      for (const session of log.sessions) {
-        if (session.checkInTime && session.checkOutTime) {
-          totalMs +=
-            new Date(session.checkOutTime).getTime() -
-            new Date(session.checkInTime).getTime();
-        }
-      }
-    }
-
-    if (totalMs === 0) return 'Active';
-    const hours = Math.floor(totalMs / (1000 * 60 * 60));
-    const minutes = Math.floor((totalMs % (1000 * 60 * 60)) / (1000 * 60));
-    return `${hours}h ${minutes}m`;
-  }
-
-  getTotalHours(log: any): number {
-    let totalMs = 0;
-    if (log.checkInTime && log.checkOutTime) {
-      totalMs =
-        new Date(log.checkOutTime).getTime() -
-        new Date(log.checkInTime).getTime();
-    } else if (log.sessions && log.sessions.length > 0) {
-      for (const session of log.sessions) {
-        if (session.checkInTime && session.checkOutTime) {
-          totalMs +=
-            new Date(session.checkOutTime).getTime() -
-            new Date(session.checkInTime).getTime();
-        }
-      }
-    }
-    return totalMs / (1000 * 60 * 60);
-  }
-
-  getDurationClass(log: any): string {
-    const hours = this.getTotalHours(log);
-    const hasCheckOut =
-      log.checkOutTime ||
-      (log.sessions && log.sessions.length > 0 && log.sessions[0].punchOut);
-
-    if (!hasCheckOut) return 'duration-active';
-    if (hours >= 8) return 'duration-good';
-    if (hours >= 4) return 'duration-half';
-    return 'duration-bad';
-  }
-
-  manualCheckout(log: any) {
-    const activeSession = log.sessions?.find((s: any) => !s.punchOut);
-    const sessionId = activeSession?.id || log.id;
+  manualCheckout(log: AttendanceLogRow) {
+    const sessionId = log.id;
 
     const dialogRef = this.dialog.open(ManualCheckoutDialogComponent, {
       width: '450px',
@@ -847,15 +795,14 @@ export class AttendanceLogsComponent implements OnInit, AfterViewInit {
    * (POST /visits/:id/assign) instead of a separate task module. Offers the
    * open visits (PLANNED / REJECTED), or planning a new one for this employee.
    */
-  assignVisit(log: any): void {
-    const employeeId: string | undefined = log.employee?.id;
-    if (!employeeId) return;
+  assignVisit(log: AttendanceLogRow): void {
+    const employeeId = log.employee.id;
     const employeeName = this.getName(log);
     const employee: VisitEmployee = {
       id: employeeId,
-      employeeCode: log.employee?.employeeCode ?? '',
-      firstName: log.employee?.user?.profile?.firstName ?? '',
-      lastName: log.employee?.user?.profile?.lastName ?? '',
+      employeeCode: log.employee.employeeCode,
+      firstName: log.employee.firstName,
+      lastName: log.employee.lastName,
     };
 
     forkJoin([
@@ -904,7 +851,7 @@ export class AttendanceLogsComponent implements OnInit, AfterViewInit {
     this.snackBar.open(message, 'Close', { duration: 3000 });
   }
 
-  viewTimeline(log: any) {
+  viewTimeline(log: AttendanceLogRow) {
     // Rows are attendance sessions (GET /attendance/logs).
     this.dialog.open(AttendanceTimelineDialogComponent, {
       width: '560px',

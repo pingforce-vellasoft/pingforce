@@ -22,6 +22,7 @@ test('WEB-AUTH-001 protected route redirects to login', async ({ page }) => {
 test('WEB-AUTH-002/N-AUTH-13 admin login reaches dashboard; Log out ends it', async ({
   page,
   request,
+  accounts,
 }) => {
   if (!process.env.QA_TEST_PASSWORD)
     throw new Error('QA_TEST_PASSWORD is required');
@@ -44,6 +45,23 @@ test('WEB-AUTH-002/N-AUTH-13 admin login reaches dashboard; Log out ends it', as
   const me = await profile;
   expect(me.status(), `/auth/me: ${await me.text()}`).toBe(200);
   await expect(page).toHaveURL(/\/dashboard/);
+
+  // N-DSH-01: the tiles show this workspace's figures, never sample data.
+  const kpis = await request.get('/api/v1/reports/kpis', {
+    headers: bearer(accounts.admin),
+  });
+  const { workforce } = await kpis.json();
+  await expect(
+    page.locator('.kpi-tile', { hasText: 'Active Employees' }),
+  ).toContainText(/\d/);
+  expect(workforce.activeEmployees).toBeLessThan(1000);
+  await expect(page.getByText('1,248')).toHaveCount(0);
+  await expect(page.getByText('Sarah Jenkins')).toHaveCount(0);
+  // N-NOT-04: the bell opens the person's own notifications.
+  await page.getByRole('button', { name: 'Notifications' }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await logOut(page, request);
 });
 
