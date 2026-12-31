@@ -155,7 +155,7 @@
       "multer": "2.5.0"
     },
     "@nestjs/swagger": {
-      "js-yaml": "4.3.2"
+      "js-yaml": "4.3.3"
     },
     "query-string": {
       "decode-uri-component": "0.5.1"
