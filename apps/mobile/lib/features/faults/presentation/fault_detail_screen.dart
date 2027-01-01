@@ -594,7 +594,7 @@ class _FaultDetailScreenState extends ConsumerState<FaultDetailScreen>
         ],
       ),
     );
-    controller.dispose();
+    // Not disposed here: the closing dialog still draws its text field.
 
     // An empty note is treated as a cancel: the transition is meaningless on
     // the timeline without it.

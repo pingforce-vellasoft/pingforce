@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../auth/auth_session.dart';
+import '../../features/attendance/presentation/check_in/check_in_notifier.dart';
 import '../../features/auth/presentation/current_user_provider.dart';
+import '../../features/dashboard/presentation/dashboard_notifier.dart';
 import '../theme/theme.dart';
 import '../sync/sync_provider.dart';
 import '../network/connectivity_provider.dart';
@@ -139,6 +141,23 @@ class _AppShellState extends ConsumerState<AppShell>
       duration: AppDurations.fast,
     );
     _scrollCtrl.addListener(_onScroll);
+  }
+
+  // Tabs keep their state, so one that is opened again shows what it loaded
+  // earlier: Home said "Absent" after a check-in on the next tab.
+  @override
+  void didUpdateWidget(AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final branch = widget.navigationShell.currentIndex;
+    if (branch == oldWidget.navigationShell.currentIndex) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (branch == NavDestinations.branchIndexForRoute('/home')) {
+        ref.read(dashboardNotifierProvider.notifier).refresh();
+      } else if (branch == NavDestinations.branchIndexForRoute('/attendance')) {
+        ref.read(checkInNotifierProvider.notifier).recheckLocation();
+      }
+    });
   }
 
   void _onScroll() {

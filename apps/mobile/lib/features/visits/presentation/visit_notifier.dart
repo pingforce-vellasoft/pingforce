@@ -140,7 +140,7 @@ class VisitNotifier extends Notifier<VisitState> {
               'clientRef': clientRef,
               'visitId': visitId,
               'action': action.apiValue,
-              'timestamp': now.toIso8601String(),
+              'timestamp': now.toUtc().toIso8601String(),
               'latitude': ?latitude,
               'longitude': ?longitude,
               if (action == VisitAction.complete)

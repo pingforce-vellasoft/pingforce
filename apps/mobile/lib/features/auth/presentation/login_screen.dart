@@ -70,6 +70,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     // pre-fill the workspace and move focus to the credentials. Runs after the
     // first frame so GoRouterState is available, and only once per screen.
     WidgetsBinding.instance.addPostFrameCallback((_) => _consumeInviteLink());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fillSavedWorkspace());
+  }
+
+  /// The workspace of the last sign-in on this phone, kept through sign-out.
+  /// An invite link, or anything already typed, wins.
+  Future<void> _fillSavedWorkspace() async {
+    final code = await ref.read(loginProvider.notifier).savedTenantCode();
+    if (!mounted || code == null || code.isEmpty) return;
+    if (_invitePrefilled || _tenantCtrl.text.isNotEmpty) return;
+    _tenantCtrl.text = code;
+    ref.read(loginProvider.notifier).onTenantCodeChanged(code);
   }
 
   void _consumeInviteLink() {

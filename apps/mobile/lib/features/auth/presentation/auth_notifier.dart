@@ -291,7 +291,7 @@ class ForgotPasswordNotifier extends AutoDisposeNotifier<ForgotPasswordState> {
 
     state = state.copyWith(isLoading: true, authError: AuthErrorCode.none);
 
-    final tenantCode = await _storedTenantCode();
+    final tenantCode = await savedTenantCode();
     if (tenantCode == null) {
       state = state.copyWith(
         isLoading: false,
@@ -324,7 +324,7 @@ class ForgotPasswordNotifier extends AutoDisposeNotifier<ForgotPasswordState> {
     );
   }
 
-  Future<String?> _storedTenantCode() async {
+  Future<String?> savedTenantCode() async {
     try {
       return await sl<FlutterSecureStorage>().read(key: 'tenant_code');
     } catch (_) {
@@ -402,7 +402,7 @@ class ForgotPasswordNotifier extends AutoDisposeNotifier<ForgotPasswordState> {
 
     // An empty workspace code would come back as a generic "Invalid code",
     // hiding the real cause behind an OTP error the user cannot act on.
-    final tenantCode = await _storedTenantCode();
+    final tenantCode = await savedTenantCode();
     if (tenantCode == null || tenantCode.trim().isEmpty) {
       state = state.copyWith(
         isLoading: false,

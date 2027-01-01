@@ -28,13 +28,14 @@ class AttendanceScreen extends ConsumerStatefulWidget {
 }
 
 class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _screenEntryController;
   late final Animation<Offset> _slideAnimation;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     // Screen entry animation (CHECKIN_FLOW_SPEC.md §13)
     _screenEntryController = AnimationController(
@@ -56,8 +57,17 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
     });
   }
 
+  // The phone may have moved, or a permission changed, while the app was away.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(checkInNotifierProvider.notifier).recheckLocation();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _screenEntryController.dispose();
     super.dispose();
   }
@@ -224,6 +234,20 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
                             state.status ==
                             CheckInScreenStatus.alreadyCheckedIn,
                       ),
+
+                      if (state.status == CheckInScreenStatus.outsideGeofence ||
+                          state.status == CheckInScreenStatus.gpsPoor ||
+                          state.status == CheckInScreenStatus.error)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => ref
+                                .read(checkInNotifierProvider.notifier)
+                                .recheckLocation(),
+                            icon: const Icon(Icons.my_location_rounded),
+                            label: const Text('Check my location again'),
+                          ),
+                        ),
 
                       AppSpacing.sectionGapBox,
 

@@ -44,7 +44,8 @@ class DashboardNotifier extends Notifier<DashboardState> {
   // ── Load ───────────────────────────────────────────────────────────────────
 
   Future<void> load() async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    // Placeholders only for the first load: a reload keeps what is shown.
+    state = state.copyWith(isLoading: state.user == null, errorMessage: null);
 
     // Cached user carries role + attendance-enabled flags the dashboard summary
     // does not, used to gate admin-only quick actions (e.g. Geofences).
