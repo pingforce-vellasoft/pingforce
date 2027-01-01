@@ -10,6 +10,7 @@ import { ExtendedPrismaClient } from '../prisma/prisma.module';
 import { AuditService } from '../audit/audit.service';
 import { GeofenceCacheService } from './geofence-cache.service';
 import { RbacService } from '../rbac/rbac.service';
+import type { ResolvedDataScope } from '../rbac/rbac.service';
 import {
   AssignEmployeesDto,
   AssignableEmployeesQueryDto,
@@ -53,18 +54,51 @@ export class GeofenceAssignmentService {
    * §6): `{}` for ALL, an id list for TEAM/OWN, null for none. Field staff
    * hold READ at OWN scope so the mobile app can show their own sites; without
    * this the roster, picker and per-employee routes listed every coworker.
+   *
+   * Seeing every site does not mean seeing every person: a manager with
+   * GEOFENCES READ at ALL gets only the names EMPLOYEES READ covers.
    */
   private async readScopeWhere(
     actor: Actor,
     field: string,
   ): Promise<Record<string, unknown> | null> {
-    const scope = await this.rbacService.resolveScopeIds(
+    const [sites, people] = await Promise.all([
+      this.scopeFor(actor, 'GEOFENCES', 'READ'),
+      this.scopeFor(actor, 'EMPLOYEES', 'READ'),
+    ]);
+    let scope = sites;
+    if (sites.kind === 'ALL') scope = people;
+    else if (sites.kind === 'IDS' && people.kind === 'IDS') {
+      const visible = new Set(people.employeeIds);
+      scope = {
+        ...sites,
+        employeeIds: sites.employeeIds.filter((id) => visible.has(id)),
+      };
+    }
+    return this.rbacService.employeeScopeWhere(scope, field);
+  }
+
+  private scopeFor(
+    actor: Actor,
+    module: string,
+    action: string,
+  ): Promise<ResolvedDataScope> {
+    return this.rbacService.resolveScopeIds(
       actor.tenantId,
       actor.userId,
-      'GEOFENCES',
-      ['READ'],
+      module,
+      [action],
     );
-    return this.rbacService.employeeScopeWhere(scope, field);
+  }
+
+  /** Whether the caller may assign or unassign this employee. */
+  private async assignable(
+    actor: Actor,
+  ): Promise<(employeeId: string) => boolean> {
+    const scope = await this.scopeFor(actor, 'GEOFENCES', 'ASSIGN');
+    if (scope.kind === 'ALL') return () => true;
+    const ids = new Set(scope.kind === 'IDS' ? scope.employeeIds : []);
+    return (employeeId) => ids.has(employeeId);
   }
 
   /**
@@ -349,15 +383,18 @@ export class GeofenceAssignmentService {
     // Tenant-scoped lookup: ids that belong to another tenant, are
     // soft-deleted, or are inactive simply do not come back, and the count
     // mismatch below turns that into a 400 instead of a silent partial assign.
-    const employees = await this.prisma.employee.findMany({
-      where: {
-        id: { in: dto.employeeIds },
-        tenantId: actor.tenantId,
-        deletedAt: null,
-        employmentStatus: 'ACTIVE',
-      },
-      select: { id: true, firstName: true, lastName: true },
-    });
+    const mayAssign = await this.assignable(actor);
+    const employees = (
+      await this.prisma.employee.findMany({
+        where: {
+          id: { in: dto.employeeIds },
+          tenantId: actor.tenantId,
+          deletedAt: null,
+          employmentStatus: 'ACTIVE',
+        },
+        select: { id: true, firstName: true, lastName: true },
+      })
+    ).filter((e) => mayAssign(e.id));
 
     if (employees.length !== dto.employeeIds.length) {
       const found = new Set(employees.map((e) => e.id));
@@ -365,7 +402,7 @@ export class GeofenceAssignmentService {
       throw new BadRequestException({
         errorCode: 'GEOFENCE-002',
         message:
-          'Some employees could not be assigned because they do not exist, are inactive, or belong to another tenant.',
+          'Some employees could not be assigned because they do not exist, are inactive, or are outside your team.',
         employeeIds: missing,
       });
     }
@@ -493,15 +530,18 @@ export class GeofenceAssignmentService {
   async unassign(actor: Actor, geofenceId: string, dto: UnassignEmployeesDto) {
     const geofence = await this.requireGeofence(actor.tenantId, geofenceId);
 
-    const rows = await this.prisma.employeeGeofence.findMany({
-      where: {
-        tenantId: actor.tenantId,
-        geofenceId: geofence.id,
-        employeeId: { in: dto.employeeIds },
-        deletedAt: null,
-      },
-      select: { id: true, employeeId: true },
-    });
+    const mayAssign = await this.assignable(actor);
+    const rows = (
+      await this.prisma.employeeGeofence.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          geofenceId: geofence.id,
+          employeeId: { in: dto.employeeIds },
+          deletedAt: null,
+        },
+        select: { id: true, employeeId: true },
+      })
+    ).filter((r) => mayAssign(r.employeeId));
 
     if (rows.length === 0) {
       throw new NotFoundException({
@@ -598,13 +638,16 @@ export class GeofenceAssignmentService {
   }
 
   /**
-   * Tenant-wide coverage summary for the geofence list screen: assigned counts
-   * per geofence plus how many active employees hold no assignment at all.
+   * Coverage summary for the geofence list screen: assigned counts per
+   * geofence plus how many active employees hold no assignment at all. Counts
+   * only the employees the caller may see, so they match the roster.
    */
   async coverageSummary(actor: Actor) {
-    // Tenant-wide head counts: only for callers who can see every employee.
-    const scopeWhere = await this.readScopeWhere(actor, 'id');
-    if (scopeWhere === null || Object.keys(scopeWhere).length > 0)
+    const [sites, scopeWhere] = await Promise.all([
+      this.scopeFor(actor, 'GEOFENCES', 'READ'),
+      this.readScopeWhere(actor, 'id'),
+    ]);
+    if (sites.kind !== 'ALL' || scopeWhere === null)
       throw new ForbiddenException(
         'Geofence coverage needs tenant-wide geofence access',
       );
@@ -614,7 +657,11 @@ export class GeofenceAssignmentService {
         where: {
           tenantId: actor.tenantId,
           deletedAt: null,
-          employee: { deletedAt: null, employmentStatus: 'ACTIVE' },
+          employee: {
+            deletedAt: null,
+            employmentStatus: 'ACTIVE',
+            ...scopeWhere,
+          },
         },
         _count: { _all: true },
       }),
@@ -623,6 +670,7 @@ export class GeofenceAssignmentService {
           tenantId: actor.tenantId,
           deletedAt: null,
           employmentStatus: 'ACTIVE',
+          ...scopeWhere,
         },
       }),
       this.prisma.employeeGeofence.groupBy({
@@ -630,7 +678,11 @@ export class GeofenceAssignmentService {
         where: {
           tenantId: actor.tenantId,
           deletedAt: null,
-          employee: { deletedAt: null, employmentStatus: 'ACTIVE' },
+          employee: {
+            deletedAt: null,
+            employmentStatus: 'ACTIVE',
+            ...scopeWhere,
+          },
         },
         _count: { _all: true },
       }),

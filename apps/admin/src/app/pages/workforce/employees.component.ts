@@ -119,7 +119,7 @@ import { AuthService } from '../../core/auth/auth.service';
       }
       .table-wrap {
         border-radius: 8px;
-        overflow: hidden;
+        overflow-x: auto;
       }
       table {
         width: 100%;

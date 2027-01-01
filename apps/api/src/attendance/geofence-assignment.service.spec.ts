@@ -135,7 +135,7 @@ function makeService(opts: {
     >[3],
   );
 
-  return { service, prisma, tx, geofenceCache, auditService };
+  return { service, prisma, tx, geofenceCache, auditService, rbacService };
 }
 
 describe('GeofenceAssignmentService', () => {
@@ -438,6 +438,39 @@ describe('GeofenceAssignmentService', () => {
           },
         }),
       );
+    });
+
+    it('every site, own team: names and counts stay inside the team', async () => {
+      const { service, prisma, rbacService } = makeService({});
+      const team = { in: ['e1'] };
+      rbacService.resolveScopeIds.mockImplementation(
+        async (_t: string, _u: string, module: string) =>
+          module === 'GEOFENCES'
+            ? { kind: 'ALL' }
+            : { kind: 'IDS', employeeIds: ['e1'], userIds: ['u1'] },
+      );
+      await service.listAssigned(ACTOR, 'g1');
+      expect(
+        prisma.employeeGeofence.findMany.mock.calls[0][0].where,
+      ).toMatchObject({ employeeId: team });
+      await service.coverageSummary(ACTOR);
+      expect(prisma.employee.count.mock.calls[0][0].where).toMatchObject({
+        id: team,
+      });
+    });
+
+    it('cannot assign or remove someone outside the team', async () => {
+      const { service, tx } = makeService({
+        employees: [{ id: 'e2', firstName: 'Other', lastName: 'Team' }],
+        scope: { kind: 'IDS', employeeIds: ['e1'], userIds: ['u1'] },
+      });
+      await expect(
+        service.assign(ACTOR, 'g1', { employeeIds: ['e2'] }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.unassign(ACTOR, 'g1', { employeeIds: ['e2'] }),
+      ).rejects.toThrow(NotFoundException);
+      expect(tx.employeeGeofence.upsert).not.toHaveBeenCalled();
     });
 
     it('tenant-wide coverage needs ALL scope', async () => {

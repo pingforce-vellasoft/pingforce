@@ -60,13 +60,20 @@ export class GetAssignedFaultsHandler
   }
 }
 
+/** A fault with the name of the person behind each history entry. */
+export type FaultDetailView = Omit<FaultDetail, 'faultTimelines'> & {
+  faultTimelines: Array<
+    FaultDetail['faultTimelines'][number] & { createdByName: string | null }
+  >;
+};
+
 @QueryHandler(GetFaultByIdQuery)
 export class GetFaultByIdHandler implements IQueryHandler<GetFaultByIdQuery> {
   constructor(
     private readonly faultsRepository: FaultsRepository,
     private readonly rbacService: RbacService,
   ) {}
-  async execute(query: GetFaultByIdQuery): Promise<FaultDetail> {
+  async execute(query: GetFaultByIdQuery): Promise<FaultDetailView> {
     // The list endpoints scope by assignee/creator; fetching one fault by id
     // must honour the same scope, or READ_OWN would expose the whole tenant
     // register to anyone who can guess an id. The scope is pushed into the
@@ -94,7 +101,18 @@ export class GetFaultByIdHandler implements IQueryHandler<GetFaultByIdQuery> {
     if (!fault)
       throw new NotFoundException(`Fault with ID ${query.id} not found`);
 
-    return fault;
+    const timeline = fault.faultTimelines ?? [];
+    const names = await this.faultsRepository.userNames(
+      query.tenantId,
+      timeline.flatMap((entry) => entry.createdBy ?? []),
+    );
+    return {
+      ...fault,
+      faultTimelines: timeline.map((entry) => ({
+        ...entry,
+        createdByName: names.get(entry.createdBy ?? '') ?? null,
+      })),
+    };
   }
 }
 

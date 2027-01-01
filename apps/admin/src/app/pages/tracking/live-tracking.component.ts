@@ -22,6 +22,7 @@ import {
   OperatorTrail,
   TrackingService,
 } from '../../core/services/tracking.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { NetworkService } from '../../core/services/network.service';
 import { buildTileLayer } from '../network/map-tile-providers';
 
@@ -213,12 +214,13 @@ const POLL_MS = 20_000;
         border-left-color: #1565c0;
       }
       .stat-value {
+        color: #1f2937;
         font-size: 20px;
         font-weight: 700;
       }
       .stat-label {
         font-size: 12px;
-        color: #777;
+        color: #4b5563;
       }
       .content-area {
         display: flex;
@@ -245,6 +247,7 @@ const POLL_MS = 20_000;
         z-index: 0;
       }
       .legend {
+        color: #1f2937;
         position: absolute;
         bottom: 14px;
         left: 14px;
@@ -382,16 +385,14 @@ export class LiveTrackingComponent implements AfterViewInit, OnDestroy {
   private markerLayer: L.LayerGroup | null = null;
   private trailLayer: L.LayerGroup | null = null;
   private tileLayer: L.TileLayer | null = null;
+  private readonly auth = inject(AuthService);
   private pollSub: Subscription | null = null;
   private fitOnce = false;
 
-  ngAfterViewInit(): void {
-    this.map = L.map(this.mapContainer.nativeElement, {
-      center: [13.6288, 79.4192], // fallback until data fits bounds
-      zoom: 12,
-      attributionControl: false,
-    });
-    this.tileLayer = buildTileLayer(null).addTo(this.map);
+  /** The map settings belong to the Connection Map; without it OSM stays. */
+  private loadMapConfig(): void {
+    if (!this.auth.can('NETWORK:READ') && !this.auth.can('NETWORK:READ_OWN'))
+      return;
     this.networkService.getMapConfig().subscribe({
       next: (config) => {
         if (!this.map) return;
@@ -402,6 +403,16 @@ export class LiveTrackingComponent implements AfterViewInit, OnDestroy {
         // Keep the OSM default when the config endpoint is unavailable.
       },
     });
+  }
+
+  ngAfterViewInit(): void {
+    this.map = L.map(this.mapContainer.nativeElement, {
+      center: [13.6288, 79.4192], // fallback until data fits bounds
+      zoom: 12,
+      attributionControl: false,
+    });
+    this.tileLayer = buildTileLayer(null).addTo(this.map);
+    this.loadMapConfig();
     this.markerLayer = L.layerGroup().addTo(this.map);
     this.trailLayer = L.layerGroup().addTo(this.map);
 

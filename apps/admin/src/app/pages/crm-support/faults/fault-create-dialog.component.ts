@@ -26,7 +26,8 @@ import {
  * The fault number is the tenant-unique natural key and is not editable after
  * creation, so it is generated here in the same shape the customer portal
  * uses and shown read-only.
- */
+ */ import { AuthService } from '../../../core/auth/auth.service';
+
 @Component({
   selector: 'app-fault-create-dialog',
   standalone: true,
@@ -76,12 +77,19 @@ import {
       <div class="row">
         <div class="col">
           <label class="field-label">Customer</label>
-          <select class="input" [formControl]="form.controls.customerId">
-            <option [ngValue]="null">No customer</option>
-            @for (c of customers(); track c.id) {
-              <option [ngValue]="c.id">{{ customerName(c) }}</option>
-            }
-          </select>
+          @if (auth.can('CUSTOMERS:READ')) {
+            <select class="input" [formControl]="form.controls.customerId">
+              <option [ngValue]="null">No customer</option>
+              @for (c of customers(); track c.id) {
+                <option [ngValue]="c.id">{{ customerName(c) }}</option>
+              }
+            </select>
+          } @else {
+            <p class="no-access">
+              Your role cannot see customers, so the fault is saved without one.
+              An admin can add the customer later.
+            </p>
+          }
         </div>
         <div class="col">
           <label class="field-label">Assign to</label>
@@ -130,6 +138,11 @@ import {
   `,
   styles: [
     `
+      .no-access {
+        margin: 0;
+        font-size: 0.8125rem;
+        color: #9ca3af;
+      }
       .row {
         display: flex;
         gap: 12px;
@@ -166,6 +179,7 @@ import {
   ],
 })
 export class FaultCreateDialogComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly faultService = inject(FaultService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialogRef = inject(MatDialogRef<FaultCreateDialogComponent>);
@@ -200,10 +214,12 @@ export class FaultCreateDialogComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.faultService.customers().subscribe({
-      next: (list) => this.customers.set(list),
-      error: () => this.customers.set([]),
-    });
+    if (this.auth.can('CUSTOMERS:READ')) {
+      this.faultService.customers().subscribe({
+        next: (list) => this.customers.set(list),
+        error: () => this.customers.set([]),
+      });
+    }
     this.faultService.assignableUsers().subscribe({
       next: (list) => this.users.set(list),
       error: () => this.users.set([]),

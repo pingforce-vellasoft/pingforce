@@ -237,11 +237,36 @@ export class FaultsRepository extends PrismaRepository<
     });
   }
 
+  /** Display names for user ids, for the history of a fault. */
+  async userNames(
+    tenantId: string,
+    ids: readonly string[],
+  ): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const users = await this.prismaService.user.findMany({
+      where: { tenantId, id: { in: [...new Set(ids)] } },
+      select: {
+        id: true,
+        email: true,
+        profile: { select: { firstName: true, lastName: true } },
+      },
+    });
+    return new Map(
+      users.map((u) => [
+        u.id,
+        [u.profile?.firstName, u.profile?.lastName].filter(Boolean).join(' ') ||
+          u.email ||
+          'a former user',
+      ]),
+    );
+  }
+
   async createFaultWithTimeline(
     tenantId: string,
     userId: string,
     data: Omit<CreateFaultDto, 'assignToSelf'>,
     slaDeadline: Date | null,
+    timelineNote = 'Fault created',
   ): Promise<Fault> {
     return this.prismaService.$transaction(
       async (tx: Prisma.TransactionClient) => {
@@ -260,7 +285,7 @@ export class FaultsRepository extends PrismaRepository<
             tenantId,
             faultId: fault.id,
             status: fault.status,
-            notes: 'Fault created',
+            notes: timelineNote,
             createdBy: userId,
           },
         });

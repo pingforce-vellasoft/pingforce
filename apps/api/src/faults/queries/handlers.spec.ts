@@ -18,6 +18,7 @@ const FAULT_ID = 'f1';
 function makeHandlers(scopeWhere: Record<string, unknown> | null) {
   const repository = {
     findById: jest.fn().mockResolvedValue({ id: FAULT_ID }),
+    userNames: jest.fn().mockResolvedValue(new Map([['u9', 'Asha Rao']])),
     findAllPaginated: jest.fn().mockResolvedValue({ items: [], total: 0 }),
   };
   const rbacService = {
@@ -41,6 +42,21 @@ describe('GetFaultByIdHandler', () => {
     await byId.execute(new GetFaultByIdQuery(TENANT, FAULT_ID, USER));
 
     expect(repository.findById).toHaveBeenCalledWith(TENANT, FAULT_ID, scope);
+  });
+
+  it('names the person behind each history entry', async () => {
+    const { byId, repository } = makeHandlers({});
+    repository.findById.mockResolvedValue({
+      id: FAULT_ID,
+      faultTimelines: [{ id: 'a', createdBy: 'u9' }, { id: 'b' }],
+    });
+    const fault = await byId.execute(
+      new GetFaultByIdQuery(TENANT, FAULT_ID, USER),
+    );
+    expect(fault.faultTimelines.map((e) => e.createdByName)).toEqual([
+      'Asha Rao',
+      null,
+    ]);
   });
 
   it('resolves scope against both READ and READ_OWN', async () => {
