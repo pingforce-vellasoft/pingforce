@@ -112,13 +112,13 @@ const REASON_LABELS: Record<string, string> = {
             </ng-container>
 
             <ng-container matColumnDef="history">
-              <th mat-header-cell *matHeaderCellDef>Prior requests</th>
+              <th mat-header-cell *matHeaderCellDef>Other requests</th>
               <td mat-cell *matCellDef="let row">
                 <!--
                   A repeat pattern is the signal that matters here: an employee
                   changing device repeatedly is what a shared handset looks like.
                 -->
-                @if (row.priorRequestCount > 1) {
+                @if (row.priorRequestCount > 0) {
                   <span style="color: #b26a00; font-weight: 600;">
                     {{ row.priorRequestCount }}
                   </span>

@@ -405,6 +405,10 @@ export interface GeofenceEmployeesDialogData {
         padding: 8px 12px;
         margin-bottom: 12px;
       }
+      .policy-note mat-checkbox {
+        --mat-checkbox-label-text-color: #1f2937;
+        --mat-checkbox-unselected-icon-color: #1f2937;
+      }
       .policy-note mat-icon {
         font-size: 16px;
         width: 16px;

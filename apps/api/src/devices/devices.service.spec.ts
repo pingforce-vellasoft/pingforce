@@ -486,3 +486,23 @@ describe('DevicesService — team limits', () => {
     expect(prisma.deviceChangeRequest.update).not.toHaveBeenCalled();
   });
 });
+
+describe('DevicesService — change request list', () => {
+  it('does not count the request itself among the other requests', async () => {
+    const { service, repo } = makeService();
+    repo.listRequests.mockResolvedValue({
+      rows: [{ employeeId: 'first-time' }, { employeeId: 'repeat' }],
+      total: 2,
+    });
+    repo.countRequestsForEmployees.mockResolvedValue(
+      new Map([
+        ['first-time', 1],
+        ['repeat', 3],
+      ]),
+    );
+
+    const { rows } = await service.listChangeRequests(ACTOR);
+
+    expect(rows.map((r) => r.priorRequestCount)).toEqual([0, 2]);
+  });
+});
