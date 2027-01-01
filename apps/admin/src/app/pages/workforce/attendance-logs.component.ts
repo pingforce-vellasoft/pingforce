@@ -209,7 +209,7 @@ import { AuthService } from '../../core/auth/auth.service';
                 <mat-icon>more_vert</mat-icon>
               </button>
               <mat-menu #menu="matMenu" class="premium-menu">
-                @if (auth.hasRole(['ADMIN_MANAGER'])) {
+                @if (auth.hasRole(['ADMIN_MANAGER']) && !element.punchOut) {
                   <button mat-menu-item (click)="manualCheckout(element)">
                     <mat-icon>fact_check</mat-icon>
                     <span>Manual Checkout</span>

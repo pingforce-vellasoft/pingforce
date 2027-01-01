@@ -11,6 +11,7 @@ import {
   AdjustSessionTimesDto,
   OverrideDayStatusDto,
 } from './dto/admin-adjust.dto';
+import { SessionState } from './domain/session-state';
 import { punchTimesProblem, recreditDay } from './domain/work-minutes';
 
 /**
@@ -86,6 +87,8 @@ export class AttendanceAdminService {
         data: {
           punchIn,
           punchOut,
+          // A session given its check-out here is closed, not still at work.
+          ...(punchOut ? { sessionStatus: SessionState.CHECKED_OUT } : {}),
           updatedBy: admin.userId,
         },
       });
