@@ -1,4 +1,9 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Inject,
+  NotFoundException,
+} from '@nestjs/common';
 import { IPrismaService } from '@pingforce-monorepo/shared';
 import { CreateShiftDto } from './dto/create-shift.dto';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -52,6 +57,11 @@ export class ShiftService {
     effectiveFrom: Date,
     effectiveTo?: Date,
   ) {
+    if (effectiveTo && effectiveTo < effectiveFrom) {
+      throw new BadRequestException(
+        'effectiveTo cannot be before effectiveFrom',
+      );
+    }
     const shift = await this.prisma.shift.findUnique({
       where: { id: shiftId, tenantId },
     });

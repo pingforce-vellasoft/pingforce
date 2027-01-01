@@ -1,4 +1,4 @@
-import { Injectable, Inject, Logger } from '@nestjs/common';
+import { Injectable, Inject, Logger, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { IPrismaService } from '@pingforce-monorepo/shared';
 
@@ -184,6 +184,32 @@ export class AuditService {
   }
 
   /**
+   * Until LEGACY_DATE_HASH_UNTIL a Date in the payload was hashed as `{}` while
+   * the row stored its ISO text, so those rows never matched their own hash.
+   */
+  private matchesLegacyHash(
+    row: Parameters<AuditService['computeHash']>[0] & {
+      sequence: bigint | null;
+      prevHash: string | null;
+      chainHash: string | null;
+      createdAt: Date;
+    },
+  ): boolean {
+    if (row.createdAt >= LEGACY_DATE_HASH_UNTIL) return false;
+    const legacy = this.computeHash(
+      {
+        ...row,
+        oldValue: datesAsEmptyObjects(row.oldValue),
+        newValue: datesAsEmptyObjects(row.newValue),
+      },
+      row.sequence as bigint,
+      row.prevHash ?? 'GENESIS',
+      row.createdAt,
+    );
+    return legacy === row.chainHash;
+  }
+
+  /**
    * Recomputes the hash chain (§10, AUD-006 tamper detection). Verifies
    * every chained live row: hash matches its stored payload, prevHash links
    * to the previous row, sequence is gapless. Rows archived out of the live
@@ -207,7 +233,7 @@ export class AuditService {
         row.prevHash ?? 'GENESIS',
         row.createdAt,
       );
-      if (recomputed !== row.chainHash) {
+      if (recomputed !== row.chainHash && !this.matchesLegacyHash(row)) {
         return {
           checked: rows.length,
           valid: false,
@@ -293,11 +319,11 @@ export class AuditService {
   }
 
   async findById(tenantId: string, id: string) {
-    const live = await this.prisma.auditLog.findFirst({
-      where: { id, tenantId },
-    });
-    if (live) return live;
-    return this.prisma.auditArchive.findFirst({ where: { id, tenantId } });
+    const entry =
+      (await this.prisma.auditLog.findFirst({ where: { id, tenantId } })) ??
+      (await this.prisma.auditArchive.findFirst({ where: { id, tenantId } }));
+    if (!entry) throw new NotFoundException('Audit entry not found');
+    return entry;
   }
 
   // ── Export (§13/§16) ───────────────────────────────────────────────────────
@@ -503,6 +529,8 @@ export class AuditService {
 /** Deterministic JSON — object keys sorted recursively so hashes recompute
  *  identically after a jsonb round-trip (Postgres does not preserve order). */
 export function canonicalJson(value: unknown): string {
+  // Hash a Date as the text the JSON column stores, or the row never verifies.
+  if (value instanceof Date) return JSON.stringify(value);
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value);
   }
@@ -514,6 +542,18 @@ export function canonicalJson(value: unknown): string {
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`);
   return `{${entries.join(',')}}`;
+}
+
+const LEGACY_DATE_HASH_UNTIL = new Date('2027-01-15T00:00:00.000Z');
+const ISO_INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
+
+function datesAsEmptyObjects(value: unknown): unknown {
+  if (typeof value === 'string') return ISO_INSTANT.test(value) ? {} : value;
+  if (Array.isArray(value)) return value.map(datesAsEmptyObjects);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [k, datesAsEmptyObjects(v)]),
+  );
 }
 
 /** RFC-4180 CSV with the formula-injection guard (CWE-1236). */

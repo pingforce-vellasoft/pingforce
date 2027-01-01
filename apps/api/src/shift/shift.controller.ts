@@ -1,4 +1,5 @@
 import { Controller, Post, Get, Body, UseGuards, Param } from '@nestjs/common';
+import { queryDate } from '../common/utils/query-date';
 import { ShiftService } from './shift.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../rbac/guards/rbac.guard';
@@ -49,7 +50,7 @@ export class ShiftController {
     return this.shiftService.getAssignedShift(
       tenantId,
       employeeId,
-      new Date(date),
+      queryDate('date', date) ?? new Date(),
     );
   }
 }

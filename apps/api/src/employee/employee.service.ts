@@ -39,6 +39,7 @@ export class EmployeeService {
 
   async create(tenantId: string, createEmployeeDto: CreateEmployeeDto) {
     const { roleId, ...employeeData } = createEmployeeDto;
+    await this.assertReferences(tenantId, employeeData);
 
     const basePayload = {
       ...employeeData,
@@ -301,6 +302,7 @@ export class EmployeeService {
     ) {
       await this.assertNotSelf(tenantId, id, requesterUserId, 'deactivate');
     }
+    await this.assertReferences(tenantId, updatable, id);
     if (updatable.primaryEmail) {
       await this.assertEmailFree(tenantId, updatable.primaryEmail, id);
     }
@@ -322,6 +324,42 @@ export class EmployeeService {
     // Read the login before the soft delete hides the employee row.
     await this.syncLogin(tenantId, id, 'INACTIVE');
     return await this.employeeRepository.delete(tenantId, id);
+  }
+
+  /** Every linked record must belong to the tenant; the FK alone allows any. */
+  private async assertReferences(
+    tenantId: string,
+    data: Partial<CreateEmployeeDto>,
+    employeeId?: string,
+  ): Promise<void> {
+    // `deletedAt: {}` includes deleted records: an edit re-sends the current
+    // manager, and that person leaving must not block every later edit.
+    const query = (id: string) => ({
+      where: { id, tenantId, deletedAt: {} },
+      select: { id: true },
+    });
+    const lookups: Partial<
+      Record<keyof CreateEmployeeDto, (id: string) => Promise<unknown>>
+    > = {
+      companyId: (id) => this.prisma.company.findFirst(query(id)),
+      departmentId: (id) => this.prisma.department.findFirst(query(id)),
+      designationId: (id) => this.prisma.designation.findFirst(query(id)),
+      branchId: (id) => this.prisma.branch.findFirst(query(id)),
+      teamId: (id) => this.prisma.team.findFirst(query(id)),
+      reportingManagerId: (id) => this.prisma.employee.findFirst(query(id)),
+      userId: (id) => this.prisma.user.findFirst(query(id)),
+    };
+    if (employeeId && data.reportingManagerId === employeeId) {
+      throw new BadRequestException('An employee cannot report to themselves');
+    }
+    await Promise.all(
+      Object.entries(lookups).map(async ([field, lookup]) => {
+        const id = data[field as keyof CreateEmployeeDto];
+        if (typeof id === 'string' && id && !(await lookup(id))) {
+          throw new BadRequestException(`Invalid ${field} for this tenant`);
+        }
+      }),
+    );
   }
 
   /** An admin who removes their own access cannot give it back. */

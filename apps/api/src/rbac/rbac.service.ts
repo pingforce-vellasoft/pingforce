@@ -744,6 +744,7 @@ export class RbacService {
     if (!user) {
       throw new NotFoundException('User not found in this tenant');
     }
+    await this.assertScopeTarget(tenantId, data.scopeType, data.targetId);
 
     return this.prisma.userScopeOverride.create({
       data: {
@@ -757,6 +758,29 @@ export class RbacService {
         createdBy: actorUserId,
       },
     });
+  }
+
+  private async assertScopeTarget(
+    tenantId: string,
+    scopeType: ScopeOverrideType,
+    targetId: string,
+  ): Promise<void> {
+    const query = {
+      where: { id: targetId, tenantId, deletedAt: null },
+      select: { id: true },
+    };
+    const lookups: Record<ScopeOverrideType, () => Promise<unknown>> = {
+      EMPLOYEE: () => this.prisma.employee.findFirst(query),
+      // TEAM names the manager whose reports are covered.
+      TEAM: () => this.prisma.employee.findFirst(query),
+      DEPARTMENT: () => this.prisma.department.findFirst(query),
+      BRANCH: () => this.prisma.branch.findFirst(query),
+      REGION: () => this.prisma.region.findFirst(query),
+      BUSINESS_UNIT: () => this.prisma.businessUnit.findFirst(query),
+    };
+    if (!(await lookups[scopeType]())) {
+      throw new BadRequestException('Invalid targetId for this tenant');
+    }
   }
 
   async deleteScopeOverride(

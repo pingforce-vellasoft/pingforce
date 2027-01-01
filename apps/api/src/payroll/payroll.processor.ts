@@ -40,14 +40,21 @@ export class PayrollProcessor {
         Date.UTC(cycle.year, cycle.month, 0, 23, 59, 59),
       );
 
-      const presentDaysCount = await this.prisma.attendance.count({
+      // A late day is a worked day; a half day is half of one.
+      const workedDays = await this.prisma.attendance.findMany({
         where: {
           tenantId,
           employeeId,
           attendanceDate: { gte: startDate, lte: endDate },
-          status: 'PRESENT',
+          status: { in: ['PRESENT', 'LATE', 'HALF_DAY'] },
+          deletedAt: null,
         },
+        select: { status: true },
       });
+      const presentDaysCount = workedDays.reduce(
+        (sum, day) => sum + (day.status === 'HALF_DAY' ? 0.5 : 1),
+        0,
+      );
 
       // Calculate paid leave days within this cycle
       const paidLeaves = await this.prisma.leaveRequest.findMany({
@@ -71,7 +78,8 @@ export class PayrollProcessor {
           Math.floor(
             (leaveEnd.getTime() - leaveStart.getTime()) / (1000 * 60 * 60 * 24),
           ) + 1;
-        paidLeaveDays += Math.max(0, days);
+        const weight = leave.duration === 'FULL_DAY' ? 1 : 0.5;
+        paidLeaveDays += Math.max(0, days) * weight;
       }
 
       // 4. Payroll Calculation Logic (Assuming 22 working days)

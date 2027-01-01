@@ -17,6 +17,7 @@ import { RequirePermission } from '../rbac/decorators/require-permission.decorat
 import { CurrentTenant } from '@pingforce-monorepo/shared';
 import { AuditService, AuditSearchFilters } from './audit.service';
 import { UpdateRetentionPolicyDto } from './dto/update-retention-policy.dto';
+import { queryDate } from '../common/utils/query-date';
 import { queryInt } from '../common/utils/query-int';
 
 @Controller('audit')
@@ -169,8 +170,8 @@ export class AuditController {
       severity: q.severity,
       outcome: q.outcome,
       requestId: q.requestId,
-      from: q.from ? new Date(q.from) : undefined,
-      to: q.to ? new Date(q.to) : undefined,
+      from: queryDate('from', q.from),
+      to: queryDate('to', q.to),
       skip: queryInt('skip', q.skip),
       take: queryInt('take', q.take),
       includeArchived: q.includeArchived === 'true',

@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { AuditService, AuditEntry, canonicalJson } from './audit.service';
 
 /**
@@ -136,6 +137,42 @@ describe('AuditService hash chain (AuditLogs.md §10)', () => {
 
     const verification = await service.verifyChain('t1');
     expect(verification).toEqual({ checked: 2, valid: true });
+  });
+
+  it('verifyChain passes on entries that hold a date, old hash included', async () => {
+    const { service, rows } = makeService();
+    const punchIn = new Date('2026-08-02T16:04:51.350Z');
+    await service.log({ ...entry, newValue: { punchIn } });
+    // The JSON column gives the date back as text.
+    rows[0].newValue = { punchIn: punchIn.toISOString() };
+    expect((await service.verifyChain('t1')).valid).toBe(true);
+
+    // Before the fix the same entry was hashed with the date as `{}`.
+    rows[0].createdAt = new Date('2026-08-02T16:04:51.373Z');
+    rows[0].chainHash = createHash('sha256')
+      .update(
+        canonicalJson([
+          rows[0].tenantId,
+          '1',
+          'GENESIS',
+          rows[0].actorId ?? null,
+          rows[0].module ?? null,
+          rows[0].entityName,
+          rows[0].entityId,
+          rows[0].action,
+          rows[0].outcome,
+          rows[0].severity,
+          rows[0].oldValue ?? null,
+          { punchIn: {} },
+          rows[0].requestId ?? null,
+          rows[0].createdAt.toISOString(),
+        ]),
+      )
+      .digest('hex');
+    expect((await service.verifyChain('t1')).valid).toBe(true);
+
+    rows[0].newValue = { punchIn: 'tampered' };
+    expect((await service.verifyChain('t1')).valid).toBe(false);
   });
 
   it('verifyChain flags altered record content (AUD-006)', async () => {

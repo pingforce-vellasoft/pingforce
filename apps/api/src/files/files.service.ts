@@ -58,6 +58,13 @@ const ALLOWED_TYPES: Readonly<
   },
 };
 
+/** Windows, Linux and script programs, whatever the file is called. */
+function isProgram(buffer: Buffer): boolean {
+  return ['MZ', '\x7fELF', '#!'].some((magic) =>
+    buffer.subarray(0, magic.length).equals(Buffer.from(magic, 'latin1')),
+  );
+}
+
 export interface UploadInput {
   readonly entityType: string;
   readonly entityId: string;
@@ -110,6 +117,12 @@ export class FilesService {
     if (input.buffer.length > rule.maxBytes) {
       throw new BadRequestException(
         `File exceeds the ${Math.round(rule.maxBytes / MB)} MB limit for ${ext} (FILE-002)`,
+      );
+    }
+
+    if (isProgram(input.buffer)) {
+      throw new BadRequestException(
+        `File content is a program, not ${ext} (FILE-001)`,
       );
     }
 
