@@ -800,6 +800,13 @@ class CheckInNotifier extends Notifier<CheckInState> {
         unawaited(ref.read(trackingProvider.notifier).stop());
       },
     );
+
+    // Show the finished session, and where the employee is now: the next
+    // check-in starts from this page.
+    if (result.isRight()) {
+      await refreshToday();
+      await recheckLocation();
+    }
   }
 
   /// Re-evaluates the tenant geofences and returns whether [location] is inside

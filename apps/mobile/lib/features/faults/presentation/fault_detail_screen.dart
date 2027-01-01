@@ -13,6 +13,7 @@ import '../data/faults_remote_data_source.dart';
 import 'create_attempt_state.dart';
 import 'fault_notifier.dart';
 import 'fault_state.dart';
+import 'widgets/fault_attachment_tile.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FAULT DETAIL SCREEN  (AUDIT §7.2)
@@ -372,13 +373,9 @@ class _FaultDetailScreenState extends ConsumerState<FaultDetailScreen>
       itemBuilder: (context, i) {
         return ClipRRect(
           borderRadius: AppRadius.smAll,
-          child: Image.network(
-            fault.attachmentUrls[i],
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => Container(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              child: const Icon(Icons.broken_image_rounded),
-            ),
+          child: FaultAttachmentTile(
+            key: ValueKey(fault.attachmentUrls[i]),
+            url: fault.attachmentUrls[i],
           ),
         );
       },
@@ -499,6 +496,11 @@ class _FaultDetailScreenState extends ConsumerState<FaultDetailScreen>
           fault.summary.id,
           photoPath,
         );
+        if (mounted) {
+          await ref
+              .read(faultNotifierProvider.notifier)
+              .loadDetail(fault.summary.id);
+        }
       } catch (_) {
         if (mounted) {
           AppSnackBar.showError(
