@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/error/failures.dart';
 import 'package:mobile/core/notifications/push_notifications_service.dart';
+import 'package:mobile/core/sync/sync_provider.dart';
+import 'package:mobile/core/sync/sync_state.dart';
 import 'package:mobile/features/auth/data/models/user_model.dart';
 import 'package:mobile/features/auth/domain/entities/user.dart';
 import 'package:mobile/features/auth/domain/repositories/auth_repository.dart';
@@ -48,6 +50,16 @@ class _Push implements PushNotificationsService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Queue extends SyncNotifier {
+  int signIns = 0;
+
+  @override
+  SyncState build() => const SyncState();
+
+  @override
+  Future<void> onSignedIn() async => signIns++;
+}
+
 /// P2-AUTH-05: `loginProvider` is keep-alive, so the details typed for one
 /// sign-in outlived it. After a logout the fields looked empty, but Sign In
 /// submitted the previous user's password.
@@ -88,7 +100,10 @@ void main() {
   testWidgets('after a logout, Sign In needs the details again', (
     tester,
   ) async {
-    final container = ProviderContainer();
+    final queue = _Queue();
+    final container = ProviderContainer(
+      overrides: [syncProvider.overrideWith(() => queue)],
+    );
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -118,6 +133,7 @@ void main() {
     await signIn(tester);
     expect(find.text('HOME'), findsOneWidget);
     expect(repository.logins, 2);
+    expect(queue.signIns, 2);
   });
 
   testWidgets('the workspace of the last sign-in is filled in', (tester) async {

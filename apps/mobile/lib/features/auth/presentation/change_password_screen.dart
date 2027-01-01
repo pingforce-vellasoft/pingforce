@@ -47,8 +47,8 @@ class _ChangePasswordScreenState
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // Signing out drops queued offline work (it would upload as the next
-    // user), so let it finish first.
+    // This signs out, and queued offline work then waits for the next sign-in,
+    // so let it finish first.
     if (!widget.forced && ref.read(syncProvider).queue.isNotEmpty) {
       setState(() {
         _error = 'Some offline work has not uploaded yet. Let it sync, then '

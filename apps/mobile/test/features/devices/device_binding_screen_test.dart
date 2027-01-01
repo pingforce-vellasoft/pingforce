@@ -69,9 +69,6 @@ class _Profile implements ProfileRemoteDataSource {
 class _Queue extends SyncNotifier {
   @override
   SyncState build() => const SyncState();
-
-  @override
-  Future<void> clearQueue() async {}
 }
 
 void main() {

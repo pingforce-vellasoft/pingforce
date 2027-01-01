@@ -224,6 +224,16 @@ void main() {
       CheckInScreenStatus.readyToCheckIn,
     );
 
+    // A second check-out does not open a session again.
+    sync.enqueue(
+      punch('out2').copyWith(payload: const {'action': 'CHECK_OUT'}),
+    );
+    await notifier.initialise();
+    expect(
+      container.read(checkInNotifierProvider).status,
+      CheckInScreenStatus.readyToCheckIn,
+    );
+
     sync.enqueue(punch('in'));
     await notifier.initialise();
     final state = container.read(checkInNotifierProvider);

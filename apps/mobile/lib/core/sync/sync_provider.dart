@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../features/attendance/data/datasources/attendance_remote_data_source.dart';
@@ -47,9 +49,8 @@ final lastSyncedLabelProvider = Provider<String>(
 
 /// Hive box backing the offline sync queue.
 ///
-/// Exported because session teardown must be able to empty it from outside
-/// this notifier (TokenInterceptor has no Riverpod scope), and a second copy
-/// of the literal would silently drift.
+/// It outlives the session: work done offline must not be lost because a login
+/// ended. Every item carries its owner instead.
 const String syncQueueBoxName = 'sync_queue';
 
 // ── Notifier ───────────────────────────────────────────────────────────────
@@ -68,6 +69,16 @@ class SyncNotifier extends Notifier<SyncState> {
   static const _maxAutoRetries = 5;
 
   final _random = Random();
+
+  static const _ownerKey = 'owner';
+
+  /// The user the items in [state] belong to.
+  String? _owner;
+
+  /// Saved items of other users of this phone, as stored.
+  final List<Map<String, dynamic>> _ofOthers = [];
+
+  Future<void> _saving = Future.value();
 
   /// Completes once the queue saved by an earlier run is back in [state].
   late Future<void> restored;
@@ -110,9 +121,19 @@ class SyncNotifier extends Notifier<SyncState> {
   Future<void> _restoreQueue() async {
     try {
       final box = await Hive.openBox<Map>(_boxName);
-      final items = box.values
-          .map((raw) => _itemFromMap(Map<String, dynamic>.from(raw)))
-          .toList();
+      final saved = box.values.map(Map<String, dynamic>.from).toList();
+      final user = await _currentUserId();
+      _owner ??= user;
+      final items = <SyncQueueItem>[];
+      for (final raw in saved) {
+        // Older app versions emptied the queue at every sign-out, so an item
+        // without an owner belongs to whoever is still signed in.
+        final owner = raw[_ownerKey] ?? user;
+        if (owner == null) continue;
+        owner == user
+            ? items.add(_itemFromMap(raw))
+            : _ofOthers.add({...raw, _ownerKey: owner});
+      }
       if (items.isNotEmpty) {
         state = state.copyWith(
           queue: [...state.queue, ...items],
@@ -128,28 +149,61 @@ class SyncNotifier extends Notifier<SyncState> {
     }
   }
 
-  /// Drops every queued item and its persisted copy.
+  /// Shows and sends the offline work of the user who just signed in.
   ///
-  /// Called on sign-out: queued punches are attributed by the bearer token used
-  /// at upload time, so items left behind by one user would drain under the
-  /// next account signed in on this device and land on the wrong employee.
-  Future<void> clearQueue() async {
-    state = const SyncState();
-    try {
-      final box = await Hive.openBox<Map>(_boxName);
-      await box.clear();
-    } catch (_) {
-      // Best-effort; the in-memory queue is already cleared above.
+  /// The server books an item on whoever uploads it, so the work of somebody
+  /// else who used this phone stays saved until they sign in again.
+  Future<void> onSignedIn() async {
+    await restored;
+    final user = await _currentUserId();
+    if (user == null) return;
+    if (user != _owner) {
+      final previous = _owner;
+      if (previous != null) {
+        _ofOthers.addAll(
+          state.queue.map((i) => {..._itemToMap(i), _ownerKey: previous}),
+        );
+      }
+      final mine = _ofOthers.where((raw) => raw[_ownerKey] == user).toList();
+      _ofOthers.removeWhere((raw) => raw[_ownerKey] == user);
+      _owner = user;
+      state = SyncState(
+        queue: mine.map(_itemFromMap).toList(),
+        status: mine.isEmpty ? SyncQueueStatus.idle : SyncQueueStatus.pending,
+      );
+      await _persistQueue();
+    }
+    if (state.queue.isNotEmpty && ref.read(isOnlineProvider)) {
+      _syncDebounce?.cancel();
+      _syncDebounce = Timer(const Duration(milliseconds: 500), _retryAll);
     }
   }
 
-  Future<void> _persistQueue() async {
+  /// The signed-in user, or null. Session teardown removes this entry.
+  Future<String?> _currentUserId() async {
+    try {
+      final cache = await sl<FlutterSecureStorage>().read(key: 'user_cache');
+      if (cache == null) return null;
+      return (jsonDecode(cache) as Map<String, dynamic>)['id'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// One save at a time: two at once could bring a sent item back.
+  Future<void> _persistQueue() => _saving = _saving.then((_) => _save());
+
+  Future<void> _save() async {
     try {
       final box = await Hive.openBox<Map>(_boxName);
+      final owner = _owner ??= await _currentUserId();
+      final entries = <String, Map<String, dynamic>>{
+        for (final raw in _ofOthers) raw['id'] as String: raw,
+        for (final item in state.queue)
+          item.id: {..._itemToMap(item), _ownerKey: owner},
+      };
       await box.clear();
-      for (final item in state.queue) {
-        await box.put(item.id, _itemToMap(item));
-      }
+      await box.putAll(entries);
     } catch (_) {
       // Persistence is best-effort; the in-memory queue still drives sync
     }
@@ -315,6 +369,10 @@ class SyncNotifier extends Notifier<SyncState> {
   }
 
   Future<void> _flushQueue() async {
+    // Nobody signed in, or somebody else: keep the work for its owner.
+    final user = await _currentUserId();
+    if (user == null || user != (_owner ??= user)) return;
+
     final pendingItems = state.queue
         .where(
           (i) =>
