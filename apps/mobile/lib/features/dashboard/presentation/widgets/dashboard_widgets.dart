@@ -463,6 +463,8 @@ class QuickActionsGrid extends StatelessWidget {
         : actions.take(8).toList();
 
     return GridView.builder(
+      // Without this the grid adds the height of the phone's status bar on top.
+      padding: EdgeInsets.zero,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

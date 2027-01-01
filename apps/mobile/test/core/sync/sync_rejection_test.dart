@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:mobile/core/network/connectivity_provider.dart';
 import 'package:mobile/core/sync/sync_provider.dart';
 import 'package:mobile/core/sync/sync_rejection.dart';
@@ -35,6 +38,7 @@ SyncQueueItem _item(String ref) => SyncQueueItem(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  Hive.init(Directory.systemTemp.createTempSync('pingforce_test').path);
   late _Visits visits;
   late ProviderContainer container;
 
@@ -61,6 +65,9 @@ void main() {
     final queue = container.read(syncProvider).queue;
     expect(queue.map((i) => i.id), ['b']);
     expect(queue.single.errorMessage, 'Outside the zone');
+
+    container.read(syncProvider.notifier).clearFailed();
+    expect(container.read(syncProvider).queue, isEmpty);
   });
 
   test('items that failed once are sent again on the next sync', () async {

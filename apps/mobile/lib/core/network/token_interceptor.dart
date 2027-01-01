@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'last_answer_interceptor.dart';
 import '../auth/auth_session.dart';
 import '../sync/sync_provider.dart';
 
@@ -66,7 +67,14 @@ class TokenInterceptor extends QueuedInterceptor {
       return handler.next(err);
     }
 
-    final newToken = await _refreshAccessToken();
+    final String? newToken;
+    try {
+      newToken = await _refreshAccessToken();
+    } on DioException {
+      // The connection dropped while renewing. That says nothing about the
+      // session: keep it, and the offline work that would go with it.
+      return handler.next(err);
+    }
     if (newToken == null) {
       // Refresh failed (expired/revoked/replayed). Tear down the session so the
       // router bounces to login instead of looping on dead tokens.
@@ -94,7 +102,7 @@ class TokenInterceptor extends QueuedInterceptor {
   }
 
   /// Returns a fresh access token, refreshing at most once across concurrent
-  /// callers. Null on any failure.
+  /// callers. Null when the server refuses; throws when it cannot be reached.
   Future<String?> _refreshAccessToken() {
     return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
   }
@@ -127,7 +135,9 @@ class TokenInterceptor extends QueuedInterceptor {
         await secureStorage.write(key: _refreshKey, value: newRefresh);
       }
       return access;
-    } on DioException {
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == null || status >= 500 || status == 429) rethrow;
       return null;
     }
   }
@@ -137,7 +147,7 @@ class TokenInterceptor extends QueuedInterceptor {
     await secureStorage.delete(key: _refreshKey);
     await secureStorage.delete(key: realmKey);
     await secureStorage.delete(key: 'user_cache');
-    await secureStorage.delete(key: 'my_geofences');
+    await LastAnswerInterceptor.clear(secureStorage);
 
     // Queued offline work belongs to the session being torn down; it uploads
     // under whatever token is current at drain time, so leaving it would

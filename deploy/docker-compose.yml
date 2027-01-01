@@ -75,6 +75,9 @@ services:
     volumes:
       - ./secrets/firebase-adminsdk.json:/run/secrets/firebase-adminsdk.json:ro
       - jwt_keys:/app/keys:ro
+      # Uploaded photos and documents. Without this they sit in the container
+      # itself, and every deploy replaces the container and deletes them.
+      - api_uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -231,6 +234,9 @@ volumes:
   # RS256 JWT keypair, generated once by jwt-keygen. Persists across image
   # pulls and container recreation — removing it forces every user to re-login.
   jwt_keys:
+  # Files uploaded by users. The database only holds their names, so removing
+  # this volume loses them for good.
+  api_uploads:
   # Reuse the EXISTING live data volume (created by the old root compose).
   # external: true => compose never creates/wipes it, only mounts it.
   postgres_prod_data:

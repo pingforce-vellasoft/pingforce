@@ -21,6 +21,7 @@ describe('portal messages', () => {
   it('phone links open the matching portal page, unknown ones nothing', () => {
     expect(portalRoute('/faults/ab-1')).toBe('/dashboard/crm/faults/ab-1');
     expect(portalRoute('/leave')).toBe('/dashboard/workforce/leaves');
+    expect(portalRoute('/visits/v-1')).toBe('/dashboard/workforce/visits');
     expect(portalRoute('//evil.example')).toBeNull();
   });
 

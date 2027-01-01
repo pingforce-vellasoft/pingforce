@@ -329,4 +329,10 @@ void main() {
       expect(simulateGuard(AppUserRole.customer, '/attendance').bounced, isTrue);
     });
   });
+
+  test('field staff are not offered a new visit, which the API refuses', () {
+    final visits = NavDestinations.bottomNavFor(role: AppUserRole.fieldEmployee)
+        .singleWhere((d) => d.id == NavDestinationId.visits);
+    expect(visits.fab, isNull);
+  });
 }
