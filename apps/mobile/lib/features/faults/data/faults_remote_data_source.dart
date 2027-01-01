@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../../core/sync/sync_rejection.dart';
 import '../presentation/create_attempt_state.dart';
 import '../presentation/fault_state.dart';
 
@@ -158,7 +159,11 @@ class FaultsRemoteDataSourceImpl implements FaultsRemoteDataSource {
 
   @override
   Future<void> syncActions(List<Map<String, dynamic>> actions) async {
-    await dio.post<dynamic>('/api/v1/faults/sync', data: {'actions': actions});
+    final response = await dio.post<dynamic>(
+      '/api/v1/faults/sync',
+      data: {'actions': actions},
+    );
+    SyncRejection.check(response.data);
   }
 
   @override

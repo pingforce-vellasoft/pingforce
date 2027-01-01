@@ -7,7 +7,6 @@ import 'widgets/gps_map_panel.dart';
 import 'widgets/check_in_button.dart';
 import 'widgets/check_in_success_overlay.dart';
 import 'widgets/mock_location_blocker.dart';
-import 'widgets/offline_banner.dart';
 import '../../../../core/hardware/hardware_service.dart';
 import '../../../../core/sync/sync_provider.dart';
 import '../../../../injection_container.dart';
@@ -145,9 +144,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
   Widget _buildBody(BuildContext context, CheckInState state) {
     return Column(
       children: [
-        // ── Offline banner (CHECKIN_FLOW_SPEC.md S7) ────────────────────
-        if (!state.isOnline) const OfflineBanner(),
-
         // ── Tracking unavailable ────────────────────────────────────────
         // Shown while checked in but background capture is down (location
         // switched off, permission revoked). Without it tracking stops

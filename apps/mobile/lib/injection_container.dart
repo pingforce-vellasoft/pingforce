@@ -187,7 +187,7 @@ Future<void> init() async {
     () => GeofenceRemoteDataSourceImpl(dio: sl()),
   );
   sl.registerLazySingleton<GeofenceRepository>(
-    () => GeofenceRepositoryImpl(remoteDataSource: sl()),
+    () => GeofenceRepositoryImpl(remoteDataSource: sl(), storage: sl()),
   );
 
   // --- Features: Employees (admin workforce management) ---

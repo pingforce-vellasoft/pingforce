@@ -157,6 +157,7 @@ class AuthSession {
     // on a device someone else may now be holding.
     await storage.delete(key: 'refresh_token');
     await storage.delete(key: 'user_cache');
+    await storage.delete(key: 'my_geofences');
     // The offline connection map holds tenant topology and customer names;
     // the next person to sign in on this device must not see it.
     try {

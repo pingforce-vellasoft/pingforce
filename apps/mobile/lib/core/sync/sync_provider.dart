@@ -11,6 +11,7 @@ import '../../features/faults/data/faults_remote_data_source.dart';
 import '../../features/visits/data/visits_remote_data_source.dart';
 import '../../features/leads/data/leads_remote_data_source.dart';
 import '../../injection_container.dart';
+import 'sync_rejection.dart';
 import 'sync_state.dart';
 import '../network/connectivity_provider.dart';
 
@@ -80,7 +81,7 @@ class SyncNotifier extends Notifier<SyncState> {
     ref.listen(isOnlineProvider, (previous, next) {
       if (previous == false && next == true) {
         _syncDebounce?.cancel();
-        _syncDebounce = Timer(_reconnectJitter(), _flushQueue);
+        _syncDebounce = Timer(_reconnectJitter(), _retryAll);
       }
     });
 
@@ -258,7 +259,7 @@ class SyncNotifier extends Notifier<SyncState> {
   /// Manually trigger sync (for "Sync Now" button in UI)
   Future<void> syncNow() async {
     if (!ref.read(isOnlineProvider)) return;
-    await _flushQueue();
+    await _retryAll();
   }
 
   /// Retry a specific failed item
@@ -287,6 +288,17 @@ class SyncNotifier extends Notifier<SyncState> {
   // endpoints in chunks (_batchSize per HTTP call); modules run in parallel.
   // Items past _maxAutoRetries are skipped — visible in the Sync Monitor
   // for a manual retry, never auto-hammered again.
+
+  /// Gives items that failed earlier another try. Without it, one dropped
+  /// connection during an upload left a punch waiting for a manual retry.
+  Future<void> _retryAll() {
+    state = state.copyWith(
+      queue: state.queue
+          .map((i) => i.canRetry ? i.copyWith(errorMessage: null) : i)
+          .toList(),
+    );
+    return _flushQueue();
+  }
 
   Future<void> _flushQueue() async {
     final pendingItems = state.queue
@@ -361,6 +373,17 @@ class SyncNotifier extends Notifier<SyncState> {
         // have nothing to send — drop them too.
         for (final item in chunk) {
           dequeue(item.id);
+        }
+      } on SyncRejection catch (rejection) {
+        // Keep only what the server refused, with its reason, so it shows in
+        // the Sync Monitor instead of disappearing.
+        for (final item in chunk) {
+          final reason = rejection.reasons[item.payload?['clientRef']];
+          if (reason == null) {
+            dequeue(item.id);
+          } else {
+            markFailed(item.id, reason);
+          }
         }
       } catch (e) {
         for (final item in chunk) {

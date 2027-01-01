@@ -217,14 +217,30 @@ class _AppShellState extends ConsumerState<AppShell>
             curve: AppEasing.standard,
             child: isOnline
                 ? const SizedBox.shrink()
-                : AppOfflineBanner(
-                    pendingCount: syncPending,
-                    onSyncTap: null, // offline — tap does nothing
+                : ColoredBox(
+                    color: PingForceColors.offlineBannerBg,
+                    child: SafeArea(
+                      bottom: false,
+                      child: AppOfflineBanner(
+                        pendingCount: syncPending,
+                        onSyncTap: null, // offline — tap does nothing
+                      ),
+                    ),
                   ),
           ),
 
           // ── Screen body ───────────────────────────────────────────────
-          Expanded(child: widget.navigationShell),
+          // The banner already keeps clear of the clock, so the screen below
+          // must not leave that space a second time.
+          Expanded(
+            child: Builder(
+              builder: (context) => MediaQuery.removePadding(
+                context: context,
+                removeTop: !isOnline,
+                child: widget.navigationShell,
+              ),
+            ),
+          ),
         ],
       ),
 

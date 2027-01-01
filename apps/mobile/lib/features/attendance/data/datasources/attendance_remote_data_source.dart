@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+
+import '../../../../core/sync/sync_rejection.dart';
 import '../models/attendance_model.dart';
 import '../models/attendance_today_model.dart';
 
@@ -86,5 +88,6 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw Exception('Sync failed');
     }
+    SyncRejection.check(response.data);
   }
 }

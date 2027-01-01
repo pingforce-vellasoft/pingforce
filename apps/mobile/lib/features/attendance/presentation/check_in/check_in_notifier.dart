@@ -771,7 +771,14 @@ class CheckInNotifier extends Notifier<CheckInState> {
         return;
       }
       await _enqueueOfflinePunch(location, biometricVerified);
-      state = state.copyWith(isCheckingOut: false, activeSession: null);
+      // The queue helper announces a check-in; this was a check-out.
+      state = state.copyWith(
+        isCheckingOut: false,
+        activeSession: null,
+        showSuccessOverlay: false,
+        status: CheckInScreenStatus.readyToCheckIn,
+        buttonMode: CheckInButtonMode.enabledNormal,
+      );
       unawaited(ref.read(trackingProvider.notifier).stop());
       return;
     }
