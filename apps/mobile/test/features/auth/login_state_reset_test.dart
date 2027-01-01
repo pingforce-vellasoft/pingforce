@@ -120,6 +120,20 @@ void main() {
     expect(repository.logins, 2);
   });
 
+  testWidgets('the workspace of the last sign-in is filled in', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({'tenant_code': 'GATE100'});
+    await tester.pumpWidget(
+      ProviderScope(child: MaterialApp.router(routerConfig: router)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('GATE100'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(LoginScreen)),
+    );
+    expect(container.read(loginProvider).tenantCode, 'GATE100');
+    expect(container.read(loginProvider).username, isEmpty);
+  });
+
   testWidgets('an invite link still fills in the workspace', (tester) async {
     router.go('/auth/login?workspace=acme');
     await tester.pumpWidget(

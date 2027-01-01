@@ -62,6 +62,15 @@ class LoginNotifier extends Notifier<LoginState> {
     );
   }
 
+  /// The workspace of the last sign-in on this phone; sign-out keeps it.
+  Future<String?> savedTenantCode() async {
+    try {
+      return await sl<FlutterSecureStorage>().read(key: 'tenant_code');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Pre-fill the workspace from an invite deep link
   /// (`pingforce://invite?workspace=CODE&role=X`) so the admin only has to
   /// type their email + password.
@@ -291,7 +300,7 @@ class ForgotPasswordNotifier extends AutoDisposeNotifier<ForgotPasswordState> {
 
     state = state.copyWith(isLoading: true, authError: AuthErrorCode.none);
 
-    final tenantCode = await savedTenantCode();
+    final tenantCode = await _storedTenantCode();
     if (tenantCode == null) {
       state = state.copyWith(
         isLoading: false,
@@ -324,7 +333,7 @@ class ForgotPasswordNotifier extends AutoDisposeNotifier<ForgotPasswordState> {
     );
   }
 
-  Future<String?> savedTenantCode() async {
+  Future<String?> _storedTenantCode() async {
     try {
       return await sl<FlutterSecureStorage>().read(key: 'tenant_code');
     } catch (_) {
@@ -402,7 +411,7 @@ class ForgotPasswordNotifier extends AutoDisposeNotifier<ForgotPasswordState> {
 
     // An empty workspace code would come back as a generic "Invalid code",
     // hiding the real cause behind an OTP error the user cannot act on.
-    final tenantCode = await savedTenantCode();
+    final tenantCode = await _storedTenantCode();
     if (tenantCode == null || tenantCode.trim().isEmpty) {
       state = state.copyWith(
         isLoading: false,
