@@ -120,6 +120,55 @@ describe('OfflineSyncService.syncPunches', () => {
     expect(tx.attendanceSession.updateMany).not.toHaveBeenCalled();
   });
 
+  it('does not take a check-out soon after the check-in for a repeat', async () => {
+    const { service, tx } = makeService({
+      openSession: {
+        id: 's1',
+        attendanceId: 'att1',
+        punchIn: new Date('2026-07-15T08:59:30.000Z'),
+        sessionStatus: 'CHECKED_IN',
+      },
+    });
+    const { results } = await service.syncPunches(user, {
+      punches: [punch({ action: 'CHECK_OUT' })],
+    } as never);
+
+    expect(results).toEqual([{ clientRef: 'c1', status: 'APPLIED' }]);
+    // Only the signature may mark it as a repeat.
+    expect(tx.attendanceSession.findFirst.mock.calls[0][0].where.OR).toEqual([
+      { deviceSignature: 'sig-1' },
+      { checkOutDeviceSignature: 'sig-1' },
+    ]);
+  });
+
+  it('never opens a session for a check-out without a check-in', async () => {
+    const { service, tx } = makeService({});
+    const { results } = await service.syncPunches(user, {
+      punches: [punch({ action: 'CHECK_OUT' })],
+    } as never);
+
+    expect(results[0]).toMatchObject({ status: 'FAILED' });
+    expect(results[0].error).toMatch(/no open check-in/);
+    expect(tx.attendanceSession.create).not.toHaveBeenCalled();
+  });
+
+  it('never closes a session for a second check-in', async () => {
+    const { service, tx } = makeService({
+      openSession: {
+        id: 's1',
+        attendanceId: 'att1',
+        punchIn: new Date('2026-07-15T08:00:00.000Z'),
+        sessionStatus: 'CHECKED_IN',
+      },
+    });
+    const { results } = await service.syncPunches(user, {
+      punches: [punch({ action: 'CHECK_IN' })],
+    } as never);
+
+    expect(results[0]).toMatchObject({ status: 'FAILED' });
+    expect(tx.attendanceSession.updateMany).not.toHaveBeenCalled();
+  });
+
   it('applies a fresh punch as a new CHECKED_IN session', async () => {
     const { service, tx } = makeService({});
     const { results } = await service.syncPunches(user, {

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:mobile/core/network/connectivity_provider.dart';
@@ -36,6 +37,10 @@ SyncQueueItem _item(String ref) => SyncQueueItem(
   payload: {'clientRef': ref},
 );
 
+void signIn(String? user) => FlutterSecureStorage.setMockInitialValues({
+  if (user != null) 'user_cache': '{"id":"$user"}',
+});
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   Hive.init(Directory.systemTemp.createTempSync('pingforce_test').path);
@@ -44,6 +49,8 @@ void main() {
 
   setUp(() async {
     await sl.reset();
+    signIn('u1');
+    sl.registerSingleton<FlutterSecureStorage>(const FlutterSecureStorage());
     visits = _Visits();
     sl.registerSingleton<VisitsRemoteDataSource>(visits);
     container = ProviderContainer(
@@ -79,6 +86,38 @@ void main() {
     await container.read(syncProvider.notifier).syncNow();
     expect(visits.calls, 2);
     expect(container.read(syncProvider).queue, isEmpty);
+  });
+
+  test('work of a user whose login ended waits for that user', () async {
+    final sync = container.read(syncProvider.notifier);
+    List<String> queued(ProviderContainer c) =>
+        c.read(syncProvider).queue.map((i) => i.id).toList();
+    visits.error = Exception('login ended');
+    await sync.syncNow();
+
+    signIn(null);
+    visits.error = null;
+    await sync.syncNow();
+    expect(visits.calls, 1, reason: 'nobody is signed in');
+
+    signIn('u2');
+    await sync.onSignedIn();
+    await sync.syncNow();
+    expect(queued(container), isEmpty);
+    expect(visits.calls, 1, reason: 'not the work of this user');
+
+    // Also after the app was closed in between.
+    signIn('u1');
+    final restarted = ProviderContainer(
+      overrides: [isOnlineProvider.overrideWithValue(true)],
+    );
+    addTearDown(restarted.dispose);
+    final again = restarted.read(syncProvider.notifier);
+    await again.onSignedIn();
+    expect(queued(restarted), ['a', 'b']);
+    await again.syncNow();
+    expect(visits.calls, 2);
+    expect(queued(restarted), isEmpty);
   });
 
   test('a sync answer with failed items is a rejection', () {

@@ -8,6 +8,7 @@ import '../../../core/auth/auth_session.dart';
 import '../../../core/error/failures.dart';
 import '../../../core/navigation/app_shell.dart';
 import '../../../core/notifications/push_notifications_service.dart';
+import '../../../core/sync/sync_provider.dart';
 import '../../../injection_container.dart';
 import '../domain/repositories/auth_repository.dart';
 import '../domain/usecases/login_command.dart';
@@ -175,6 +176,8 @@ class LoginNotifier extends Notifier<LoginState> {
         );
       },
       (user) async {
+        // Before any screen shows attendance or pending work.
+        await ref.read(syncProvider.notifier).onSignedIn();
         AuthSession.instance.signIn(
           roleCode: user.role,
           mustChangePassword: user.mustChangePassword,

@@ -2,11 +2,9 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 
 import 'last_answer_interceptor.dart';
 import '../auth/auth_session.dart';
-import '../sync/sync_provider.dart';
 
 /// Attaches the JWT access token to every request and silently renews it on a
 /// 401 using the stored refresh token.
@@ -152,17 +150,8 @@ class TokenInterceptor extends QueuedInterceptor {
     await secureStorage.delete(key: 'user_cache');
     await LastAnswerInterceptor.clear(secureStorage);
 
-    // Queued offline work belongs to the session being torn down; it uploads
-    // under whatever token is current at drain time, so leaving it would
-    // attribute this user's punches to whoever signs in next. Cleared via Hive
-    // directly because this interceptor has no Riverpod scope — the queue is
-    // rehydrated from this box on the next launch, so emptying it is enough.
-    try {
-      final box = await Hive.openBox<Map>(syncQueueBoxName);
-      await box.clear();
-    } catch (_) {
-      // Best-effort; never block session teardown on cache cleanup.
-    }
+    // Offline work stays in the sync queue: it is marked with its owner and is
+    // sent when they sign in again.
 
     AuthSession.instance.isAuthenticated = false;
     AuthSession.instance.roleCode = null;

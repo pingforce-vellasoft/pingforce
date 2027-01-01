@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsDateString,
+  IsIn,
   IsNotEmpty,
   IsBoolean,
   IsOptional,
@@ -49,6 +50,14 @@ export class OfflinePunchItemDto {
   @IsNotEmpty()
   @IsDateString()
   readonly timestamp!: string;
+
+  /**
+   * What the employee pressed. App versions that do not send it get the older
+   * rule: a punch closes the open session, or opens one when there is none.
+   */
+  @IsOptional()
+  @IsIn(['CHECK_IN', 'CHECK_OUT'])
+  readonly action?: 'CHECK_IN' | 'CHECK_OUT';
 }
 
 export class SyncPunchesDto {

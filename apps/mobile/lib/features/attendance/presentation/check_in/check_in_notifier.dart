@@ -183,7 +183,12 @@ class CheckInNotifier extends Notifier<CheckInState> {
   ActiveSessionInfo? _afterWaitingPunches(ActiveSessionInfo? open) {
     var session = open;
     for (final punch in ref.read(syncProvider.notifier).waitingPunches) {
-      session = session != null
+      // Punches queued by an older app version do not say which they are.
+      final action = punch.payload?['action'];
+      final isCheckOut = action == null
+          ? session != null
+          : action == 'CHECK_OUT';
+      session = isCheckOut
           ? null
           : ActiveSessionInfo(
               id: punch.id,
@@ -511,7 +516,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
         );
         return;
       }
-      await _enqueueOfflinePunch(location, biometricVerified);
+      await _enqueueOfflinePunch(location, biometricVerified, 'CHECK_IN');
       // Track the on-shift operator even for an offline check-in — pings buffer
       // in the sync queue and upload on reconnect.
       final offlineSessionId = state.activeSession?.sessionId;
@@ -708,6 +713,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
   Future<void> _enqueueOfflinePunch(
     GpsLocation location,
     bool biometricVerified,
+    String action,
   ) async {
     final now = DateTime.now().toUtc();
     final clientRef = 'punch-${now.microsecondsSinceEpoch}';
@@ -743,6 +749,8 @@ class CheckInNotifier extends Notifier<CheckInState> {
               'biometricVerified': biometricVerified,
               'signature': signature,
               'timestamp': now.toIso8601String(),
+              // Without it the server can only guess from the open session.
+              'action': action,
             },
           ),
         );
@@ -832,7 +840,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
       return;
     }
 
-    // Offline check-out → queue the punch; the server toggles in/out.
+    // Offline check-out → queue the punch.
     if (!ref.read(isOnlineProvider)) {
       if (!(state.policy?.allowOfflineCheckIn ?? true)) {
         state = state.copyWith(
@@ -841,7 +849,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
         );
         return;
       }
-      await _enqueueOfflinePunch(location, biometricVerified);
+      await _enqueueOfflinePunch(location, biometricVerified, 'CHECK_OUT');
       // The queue helper announces a check-in; this was a check-out.
       state = state.copyWith(
         isCheckingOut: false,

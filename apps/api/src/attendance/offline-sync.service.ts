@@ -186,8 +186,10 @@ export class OfflineSyncService {
         )
       `;
 
-      // Idempotency: exact retransmission (same signature) or a punch within
-      // one minute of an existing one on either side of a session
+      // Idempotency: exact retransmission (same signature), or the same kind of
+      // punch within one minute. A check-out shortly after a check-in is not a
+      // repeat; only when the app does not say which it is, any punch within
+      // that minute counts as one.
       const windowStart = new Date(punchAt.getTime() - 60_000);
       const windowEnd = new Date(punchAt.getTime() + 60_000);
       const nearDuplicate = await tx.attendanceSession.findFirst({
@@ -198,8 +200,19 @@ export class OfflineSyncService {
           OR: [
             { deviceSignature: item.signature },
             { checkOutDeviceSignature: item.signature },
-            { punchIn: { gte: windowStart, lte: windowEnd } },
-            { punchOut: { gte: windowStart, lte: windowEnd } },
+            ...(item.action === undefined
+              ? [
+                  { punchIn: { gte: windowStart, lte: windowEnd } },
+                  { punchOut: { gte: windowStart, lte: windowEnd } },
+                ]
+              : item.action === 'CHECK_IN'
+                ? [
+                    {
+                      punchIn: { gte: windowStart, lte: windowEnd },
+                      punchOut: null,
+                    },
+                  ]
+                : []),
           ],
         },
         select: { id: true },
@@ -239,6 +252,12 @@ export class OfflineSyncService {
         },
       });
 
+      if (item.action === 'CHECK_IN' && openSession) {
+        throw new BadRequestException(
+          'You were already checked in at that time.',
+        );
+      }
+
       if (
         openSession &&
         openSession.punchIn < punchAt &&
@@ -263,6 +282,25 @@ export class OfflineSyncService {
         }
         await creditWorkedMinutes(tx, openSession, punchAt);
         return { clientRef: item.clientRef, status: 'APPLIED' as const };
+      }
+
+      if (item.action === 'CHECK_OUT') {
+        // Never turn a check-out into a new check-in.
+        const alreadyOut = await tx.attendanceSession.findFirst({
+          where: {
+            tenantId: employee.tenantId,
+            employeeId: employee.id,
+            deletedAt: null,
+            punchOut: { gte: windowStart, lte: windowEnd },
+          },
+          select: { id: true },
+        });
+        if (alreadyOut) {
+          return { clientRef: item.clientRef, status: 'DUPLICATE' as const };
+        }
+        throw new BadRequestException(
+          'There is no open check-in for this check-out.',
+        );
       }
 
       await tx.attendanceSession.create({
