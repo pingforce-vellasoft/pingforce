@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -6,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/hardware/device_identity.dart';
 import '../../../core/hardware/device_signing_key.dart';
+import '../../../core/sync/sync_provider.dart';
 import '../../../injection_container.dart';
 import '../../auth/presentation/sign_out.dart';
 import '../data/device_error.dart';
@@ -64,6 +67,8 @@ class _DeviceBindingScreenState extends ConsumerState<DeviceBindingScreen> {
       );
       await AuthSession.instance.markDeviceBound(sl<FlutterSecureStorage>());
       if (!mounted) return;
+      // Punches from before this sign-in were refused until now.
+      unawaited(ref.read(syncProvider.notifier).syncNow());
       context.go('/home');
     } catch (e) {
       if (!mounted) return;

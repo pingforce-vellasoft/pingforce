@@ -67,20 +67,27 @@ class _Profile implements ProfileRemoteDataSource {
 }
 
 class _Queue extends SyncNotifier {
+  int sent = 0;
+
   @override
   SyncState build() => const SyncState();
+
+  @override
+  Future<void> syncNow() async => sent++;
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _Devices devices;
   late _Profile profile;
+  late _Queue queue;
 
   setUp(() async {
     await sl.reset();
     FlutterSecureStorage.setMockInitialValues({'jwt_token': 'token'});
     devices = _Devices();
     profile = _Profile();
+    queue = _Queue();
     sl.registerSingleton<FlutterSecureStorage>(const FlutterSecureStorage());
     sl.registerSingleton<DeviceIdentity>(_Identity());
     sl.registerSingleton<DeviceSigningKey>(_Key());
@@ -93,7 +100,7 @@ void main() {
   Future<void> open(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [syncProvider.overrideWith(_Queue.new)],
+        overrides: [syncProvider.overrideWith(() => queue)],
         child: MaterialApp.router(
           routerConfig: GoRouter(
             routes: [
@@ -129,6 +136,7 @@ void main() {
     await open(tester);
     await tap(tester, 'Register this device');
     expect(find.text('Home page'), findsOneWidget);
+    expect(queue.sent, 1, reason: 'waiting punches are accepted now');
 
     await AuthSession.instance.hydrate(storage);
     expect(AuthSession.instance.deviceBound, isTrue);
