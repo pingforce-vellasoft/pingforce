@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +82,10 @@ void main() {
     visits.error = Exception('connection lost');
     await container.read(syncProvider.notifier).syncNow();
     expect(container.read(syncProvider).queue, hasLength(2));
+    expect(
+      container.read(syncProvider).queue.first.errorMessage,
+      'Could not be sent. Try again.',
+    );
 
     visits.error = null;
     await container.read(syncProvider.notifier).syncNow();
@@ -94,6 +99,18 @@ void main() {
         c.read(syncProvider).queue.map((i) => i.id).toList();
     visits.error = Exception('login ended');
     await sync.syncNow();
+
+    final request = RequestOptions();
+    visits.error = DioException(
+      requestOptions: request,
+      response: Response<void>(requestOptions: request, statusCode: 401),
+    );
+    await sync.syncNow();
+    expect(
+      container.read(syncProvider).queue.first.errorMessage,
+      'Sign in again to send this.',
+    );
+    visits.calls = 1;
 
     signIn(null);
     visits.error = null;
