@@ -52,6 +52,8 @@ class DashboardNotifier extends Notifier<DashboardState> {
   /// for somebody who has not opened Attendance yet. The answers are kept by
   /// the network layer.
   Future<void> _prepareOfflineCheckIn(String userId) async {
+    // Each time: it says whether a shift is open, so which button to offer.
+    await sl<AttendanceRepository>().getToday();
     if (_preparedFor == userId) return;
     final policy = await sl<AttendanceRepository>().getPolicy();
     final zones = await sl<GeofenceRepository>().getGeofences();
