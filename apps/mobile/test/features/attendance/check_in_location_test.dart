@@ -6,7 +6,6 @@ import 'package:mobile/core/auth/auth_session.dart';
 import 'package:mobile/core/error/failures.dart';
 import 'package:mobile/core/network/connectivity_provider.dart';
 import 'package:mobile/features/attendance/domain/entities/attendance_policy.dart';
-import 'package:mobile/features/attendance/domain/entities/attendance_today.dart';
 import 'package:mobile/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:mobile/features/attendance/domain/usecases/get_today_query.dart';
 import 'package:mobile/features/attendance/presentation/check_in/check_in_notifier.dart';
