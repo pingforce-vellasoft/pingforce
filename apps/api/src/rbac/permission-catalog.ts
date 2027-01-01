@@ -126,6 +126,11 @@ export const PERMISSION_CATALOG: readonly PermissionDef[] = [
   },
   {
     module: 'ATTENDANCE',
+    action: 'UPDATE',
+    description: 'Adjust punch times and override the status of a day',
+  },
+  {
+    module: 'ATTENDANCE',
     action: 'READ_OWN',
     description: 'View own attendance logs and history',
   },

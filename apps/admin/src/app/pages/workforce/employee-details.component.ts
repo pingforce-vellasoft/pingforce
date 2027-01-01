@@ -488,7 +488,7 @@ import { AuthService } from '../../core/auth/auth.service';
 
       .leave-grid {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
         gap: 20px;
       }
 

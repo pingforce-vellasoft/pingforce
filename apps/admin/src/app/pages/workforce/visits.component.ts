@@ -135,7 +135,12 @@ const STATUS_FILTERS = [
         <ng-container matColumnDef="actions">
           <th mat-header-cell *matHeaderCellDef class="action-cell">Actions</th>
           <td mat-cell *matCellDef="let visit" class="action-cell">
-            <button mat-icon-button [matMenuTriggerFor]="menu">
+            <button
+              mat-icon-button
+              [matMenuTriggerFor]="menu"
+              [disabled]="!hasActions(visit)"
+              aria-label="Actions"
+            >
               <mat-icon>more_vert</mat-icon>
             </button>
             <mat-menu #menu="matMenu">
@@ -347,6 +352,15 @@ export class VisitsComponent implements OnInit {
     return (
       this.auth.can('VISITS:UPDATE') &&
       ['PLANNED', 'ASSIGNED', 'REJECTED', 'ACCEPTED'].includes(visit.status)
+    );
+  }
+
+  hasActions(visit: Visit): boolean {
+    return (
+      this.canAssign(visit) ||
+      this.canCancel(visit) ||
+      (this.auth.can('VISITS:APPROVE') &&
+        ['COMPLETED', 'APPROVED'].includes(visit.status))
     );
   }
 
