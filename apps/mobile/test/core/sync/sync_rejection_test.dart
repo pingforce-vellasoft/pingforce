@@ -110,6 +110,11 @@ void main() {
       container.read(syncProvider).queue.first.errorMessage,
       'Sign in again to send this.',
     );
+    expect(
+      container.read(syncProvider).queue.every((i) => i.retryCount == 0),
+      isTrue,
+      reason: 'a missing login must not use up the attempts',
+    );
     visits.calls = 1;
 
     signIn(null);
