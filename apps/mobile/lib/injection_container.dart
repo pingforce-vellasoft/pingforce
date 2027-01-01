@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'core/network/app_environment.dart';
+import 'core/network/last_answer_interceptor.dart';
 
 import 'features/attendance/data/datasources/attendance_remote_data_source.dart';
 import 'features/attendance/data/repositories/attendance_repository_impl.dart';
@@ -78,6 +79,7 @@ Future<void> init() async {
     dio.interceptors.add(
       TokenInterceptor(secureStorage: sl(), baseUrl: baseUrl),
     );
+    dio.interceptors.add(LastAnswerInterceptor(sl()));
     return dio;
   });
 
@@ -187,7 +189,7 @@ Future<void> init() async {
     () => GeofenceRemoteDataSourceImpl(dio: sl()),
   );
   sl.registerLazySingleton<GeofenceRepository>(
-    () => GeofenceRepositoryImpl(remoteDataSource: sl(), storage: sl()),
+    () => GeofenceRepositoryImpl(remoteDataSource: sl()),
   );
 
   // --- Features: Employees (admin workforce management) ---

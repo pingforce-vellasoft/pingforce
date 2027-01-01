@@ -41,7 +41,22 @@ final checkInNotifierProvider = NotifierProvider<CheckInNotifier, CheckInState>(
 
 class CheckInNotifier extends Notifier<CheckInState> {
   @override
-  CheckInState build() => const CheckInState();
+  CheckInState build() {
+    // A queued punch reached the server, or was refused: show what it says now.
+    ref.listen(
+      syncProvider.select(
+        (s) => s.queue
+            .where((i) => i.module == SyncItemModule.attendance && !i.isFailed)
+            .length,
+      ),
+      (previous, next) {
+        final sent = next < (previous ?? 0);
+        if (!sent || !AuthSession.instance.isAuthenticated) return;
+        unawaited(refreshToday().then((_) => recheckLocation()));
+      },
+    );
+    return const CheckInState();
+  }
 
   /// Whether the signed-in account is a field role subject to background
   /// tracking. Office roles (manager, admin) check in but are neither prompted
@@ -87,6 +102,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
     // the server, not in this notifier — without this, re-opening the screen
     // (or restarting the app) showed a fresh check-in page to someone who was
     // already checked in, and let them open a second session.
+    await ref.read(syncProvider.notifier).restored;
     await refreshToday();
 
     // Already on duty: the location check ends in "ready to check in" and would
@@ -98,11 +114,9 @@ class CheckInNotifier extends Notifier<CheckInState> {
 
   /// Loads today's snapshot and rehydrates the active session.
   ///
-  /// Offline is not an error here: the cached/optimistic local session stays
-  /// as-is and the screen carries on, since punches queue for later sync.
+  /// Offline this is the last answer of the day. Punches still waiting in the
+  /// queue are added on top, so a restart does not offer the wrong button.
   Future<void> refreshToday() async {
-    if (!ref.read(isOnlineProvider)) return;
-
     final result = await sl<GetTodayQuery>()(NoParams());
 
     // Snapshot unavailable (offline, server error): leave existing state
@@ -110,7 +124,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
     final today = result.fold<AttendanceToday?>((_) => null, (t) => t);
     if (today == null) return;
 
-    final remote = today.activeSession;
+    final remote = _afterWaitingPunches(today.activeSession);
 
     if (remote == null) {
       // Server says no open session: the day is done (or never started).
@@ -159,6 +173,23 @@ class CheckInNotifier extends Notifier<CheckInState> {
     if (_isFieldRole) {
       unawaited(ref.read(trackingProvider.notifier).start(remote.id));
     }
+  }
+
+  ActiveSessionInfo? _afterWaitingPunches(ActiveSessionInfo? open) {
+    var session = open;
+    for (final punch in ref.read(syncProvider.notifier).waitingPunches) {
+      session = session != null
+          ? null
+          : ActiveSessionInfo(
+              id: punch.id,
+              punchIn: punch.queuedAt.toLocal(),
+              sessionStatus: 'CHECKED_IN',
+              checkInLatitude: (punch.payload?['latitude'] as num?)?.toDouble(),
+              checkInLongitude: (punch.payload?['longitude'] as num?)
+                  ?.toDouble(),
+            );
+    }
+    return session;
   }
 
   /// The tenant geofence containing the given point, or null if none does.

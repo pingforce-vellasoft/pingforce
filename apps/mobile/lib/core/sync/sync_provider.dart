@@ -69,6 +69,21 @@ class SyncNotifier extends Notifier<SyncState> {
 
   final _random = Random();
 
+  /// Completes once the queue saved by an earlier run is back in [state].
+  late Future<void> restored;
+
+  /// Items the server answered with a refusal, unlike ones still on their way.
+  final _refused = <String>{};
+
+  /// Punches the server has not seen yet, oldest first. Each one turns
+  /// checked-in into checked-out or back.
+  List<SyncQueueItem> get waitingPunches => state.queue
+      .where(
+        (i) =>
+            i.module == SyncItemModule.attendance && !_refused.contains(i.id),
+      )
+      .toList();
+
   /// Randomized delay before flushing after reconnect. When office WiFi
   /// returns, every device regains connectivity in the same instant — a
   /// fixed delay would stampede the server (SCALABILITY_AUDIT).
@@ -88,7 +103,7 @@ class SyncNotifier extends Notifier<SyncState> {
     ref.onDispose(() => _syncDebounce?.cancel());
 
     // Restore the persisted queue (OFFLINE_SYNC.md §5 — survives restarts)
-    unawaited(_restoreQueue());
+    restored = _restoreQueue();
     return const SyncState();
   }
 
@@ -273,13 +288,12 @@ class SyncNotifier extends Notifier<SyncState> {
     await _flushQueue();
   }
 
-  /// Clear all failed items that have exhausted retries
+  /// Clear all failed items
   void clearFailed() {
     state = state.copyWith(
-      queue: state.queue
-          .where((i) => i.canRetry || i.errorMessage == null)
-          .toList(),
+      queue: state.queue.where((i) => !i.isFailed).toList(),
     );
+    unawaited(_persistQueue());
   }
 
   // ── Internal sync engine ───────────────────────────────────────────────
@@ -382,6 +396,7 @@ class SyncNotifier extends Notifier<SyncState> {
           if (reason == null) {
             dequeue(item.id);
           } else {
+            _refused.add(item.id);
             markFailed(item.id, reason);
           }
         }

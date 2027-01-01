@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:mobile/core/auth/auth_session.dart';
 import 'package:mobile/core/error/failures.dart';
 import 'package:mobile/core/network/connectivity_provider.dart';
+import 'package:mobile/core/sync/sync_provider.dart';
+import 'package:mobile/core/sync/sync_state.dart';
 import 'package:mobile/features/attendance/domain/entities/attendance_policy.dart';
 import 'package:mobile/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:mobile/features/attendance/domain/usecases/get_today_query.dart';
@@ -86,6 +91,7 @@ class _Fences implements GeofenceRepository {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  Hive.init(Directory.systemTemp.createTempSync('pingforce_test').path);
   late _Gps gps;
   late _Attendance attendance;
   late ProviderContainer container;
@@ -137,6 +143,42 @@ void main() {
     final notifier = container.read(checkInNotifierProvider.notifier);
     await notifier.initialise();
     await notifier.recheckLocation();
+    final state = container.read(checkInNotifierProvider);
+    expect(state.status, CheckInScreenStatus.alreadyCheckedIn);
+    expect(state.activeSession?.checkInGeofenceId, 'g1');
+  });
+
+  test('a check-out still in the queue counts as checked out', () async {
+    attendance.open = ActiveSessionInfo(
+      id: 's1',
+      punchIn: DateTime(2027),
+      sessionStatus: 'CHECKED_IN',
+      checkInLatitude: 13.61,
+      checkInLongitude: 79.41,
+    );
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [isOnlineProvider.overrideWithValue(false)],
+    );
+    SyncQueueItem punch(String id) => SyncQueueItem(
+      id: id,
+      module: SyncItemModule.attendance,
+      entityId: id,
+      operationType: 'create',
+      description: 'Offline attendance punch',
+      queuedAt: DateTime.utc(2027),
+      payload: const {'latitude': 13.61, 'longitude': 79.41},
+    );
+    final sync = container.read(syncProvider.notifier)..enqueue(punch('out'));
+    final notifier = container.read(checkInNotifierProvider.notifier);
+    await notifier.initialise();
+    expect(
+      container.read(checkInNotifierProvider).status,
+      CheckInScreenStatus.readyToCheckIn,
+    );
+
+    sync.enqueue(punch('in'));
+    await notifier.initialise();
     final state = container.read(checkInNotifierProvider);
     expect(state.status, CheckInScreenStatus.alreadyCheckedIn);
     expect(state.activeSession?.checkInGeofenceId, 'g1');

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../../../core/network/last_answer_interceptor.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/token_interceptor.dart';
 import '../../domain/entities/user.dart';
@@ -139,7 +140,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await secureStorage.delete(key: 'jwt_token');
       await secureStorage.delete(key: 'refresh_token');
       await secureStorage.delete(key: 'user_cache');
-      await secureStorage.delete(key: 'my_geofences');
+      await LastAnswerInterceptor.clear(secureStorage);
       return const Right(null);
     } catch (e) {
       return const Left(CacheFailure('Failed to logout cleanly'));
@@ -230,7 +231,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await secureStorage.delete(key: 'jwt_token');
       await secureStorage.delete(key: 'refresh_token');
       await secureStorage.delete(key: 'user_cache');
-      await secureStorage.delete(key: 'my_geofences');
+      await LastAnswerInterceptor.clear(secureStorage);
       return const Right(null);
     } catch (e) {
       return Left(
