@@ -99,11 +99,16 @@ export class LeaveService {
           'Leave request overlaps with an existing request',
         );
       }
+      // Also lets people ask in December for days in January.
+      const leaveYear = startDate.getUTCFullYear();
+      const thisYear = new Date().getUTCFullYear();
+      if (leaveYear === thisYear || leaveYear === thisYear + 1)
+        await repo.openYear(leaveYear, { tenantId, employeeId });
       const balance = await repo.balance(
         tenantId,
         employeeId,
         dto.leaveTypeId,
-        startDate.getUTCFullYear(),
+        leaveYear,
       );
       if (!balance || balance.availableDays < days)
         throw new ConflictException(
@@ -206,6 +211,8 @@ export class LeaveService {
         'READ',
       );
     }
+    if (year === new Date().getUTCFullYear())
+      await repo.openYear(year, { tenantId, employeeId });
     return repo.balances(tenantId, employeeId, year);
   }
 

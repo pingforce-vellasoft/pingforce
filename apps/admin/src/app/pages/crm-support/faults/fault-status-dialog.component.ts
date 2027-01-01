@@ -108,6 +108,7 @@ const NOTES_REQUIRED: readonly FaultStatus[] = [
       }
       .input {
         width: 100%;
+        box-sizing: border-box;
         background: #0b0d14;
         border: 1px solid #1f2937;
         border-radius: 10px;

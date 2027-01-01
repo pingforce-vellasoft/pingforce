@@ -29,6 +29,7 @@ function setup() {
     types: jest.fn().mockResolvedValue([]),
     settings: jest.fn().mockResolvedValue(null),
     balances: jest.fn().mockResolvedValue([]),
+    openYear: jest.fn().mockResolvedValue(0),
     balance: jest.fn().mockResolvedValue({
       id: 'b1',
       availableDays: 10,
@@ -113,6 +114,51 @@ const request = {
 };
 
 describe('Leave lifecycle', () => {
+  describe('at the turn of the year', () => {
+    beforeEach(() =>
+      jest.useFakeTimers({ now: new Date('2026-12-20T06:00:00Z') }),
+    );
+    afterEach(() => jest.useRealTimers());
+
+    it.each([
+      ['2026-12-21', 2026],
+      ['2027-01-04', 2027],
+    ])('opens the year before charging leave on %s', async (day, year) => {
+      const { service, repo } = setup();
+      await service.requestLeave('t1', 'u1', {
+        ...request,
+        startDate: day,
+        endDate: day,
+      });
+      expect(repo.openYear).toHaveBeenCalledWith(year, {
+        tenantId: 't1',
+        employeeId: 'e1',
+      });
+      expect(repo.openYear.mock.invocationCallOrder[0]).toBeLessThan(
+        repo.balance.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('does not open years further away', async () => {
+      const { service, repo } = setup();
+      await service.requestLeave('t1', 'u1', {
+        ...request,
+        startDate: '2028-01-04',
+        endDate: '2028-01-04',
+      });
+      expect(repo.openYear).not.toHaveBeenCalled();
+    });
+
+    it('opens only the current year when balances are read', async () => {
+      const { service, repo } = setup();
+      await service.getLeaveBalances('t1', 'u1', 'e1', 2025);
+      await service.getLeaveBalances('t1', 'u1', 'e1', 2027);
+      expect(repo.openYear).not.toHaveBeenCalled();
+      await service.getLeaveBalances('t1', 'u1', 'e1', 2026);
+      expect(repo.openYear).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('previews chargeable days without reserving a balance', async () => {
     const { service, repo } = setup();
     expect(await service.preview('t1', request)).toEqual({ requestedDays: 1 });

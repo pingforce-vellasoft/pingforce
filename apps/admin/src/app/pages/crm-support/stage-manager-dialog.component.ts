@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
@@ -11,6 +12,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable } from 'rxjs';
+import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
 import {
   CrmSupportService,
   PipelineStage,
@@ -136,6 +138,7 @@ export function moveItem<T>(
 })
 export class StageManagerDialogComponent {
   private crm = inject(CrmSupportService);
+  private dialog = inject(MatDialog);
   readonly dialogRef = inject(MatDialogRef<StageManagerDialogComponent>);
   readonly data: { stages: PipelineStage[] } = inject(MAT_DIALOG_DATA);
 
@@ -169,9 +172,26 @@ export class StageManagerDialogComponent {
   }
 
   remove(stage: PipelineStage): void {
-    this.run(this.crm.deleteStage(stage.id), () =>
-      this.stages.update((list) => list.filter((s) => s.id !== stage.id)),
-    );
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        width: '420px',
+        panelClass: 'premium-dialog',
+        data: {
+          title: 'Remove stage',
+          message: 'Remove the stage',
+          emphasis: stage.name,
+          messageSuffix: '?',
+          confirmText: 'Remove',
+          icon: 'delete',
+        },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.run(this.crm.deleteStage(stage.id), () =>
+          this.stages.update((list) => list.filter((s) => s.id !== stage.id)),
+        );
+      });
   }
 
   private run<T>(request: Observable<T>, onDone: (value: T) => void): void {

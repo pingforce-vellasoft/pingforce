@@ -29,6 +29,15 @@ import { buildTileLayer } from '../network/map-tile-providers';
 import { GeofenceCoverage } from './geofence-assignment.model';
 import { GeofenceEmployeesDialogComponent } from './geofence-employees-dialog.component';
 import { AuthService } from '../../core/auth/auth.service';
+import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
+
+/** Leaflet's own pin is an image file the build does not copy. */
+const PIN_ICON = L.divIcon({
+  className: '',
+  html: '<svg width="28" height="38" viewBox="0 0 28 38"><path d="M14 1C7 1 1 7 1 14c0 9 13 23 13 23s13-14 13-23C27 7 21 1 14 1z" fill="#6366f1" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#fff"/></svg>',
+  iconSize: [28, 38],
+  iconAnchor: [14, 37],
+});
 
 @Component({
   selector: 'app-geofence-settings',
@@ -320,7 +329,7 @@ import { AuthService } from '../../core/auth/auth.service';
                     <button
                       mat-icon-button
                       class="delete-btn"
-                      (click)="deleteGeofence(element.id)"
+                      (click)="deleteGeofence(element)"
                     >
                       <mat-icon>delete_outline</mat-icon>
                     </button>
@@ -880,7 +889,10 @@ export class GeofenceSettingsComponent
     const radius = Number(this.newGeofence.radiusMeters) || 0;
 
     if (!this.marker) {
-      this.marker = L.marker(position, { draggable: true }).addTo(this.map);
+      this.marker = L.marker(position, {
+        draggable: true,
+        icon: PIN_ICON,
+      }).addTo(this.map);
       this.marker.on('dragend', () => {
         const moved = this.marker!.getLatLng();
         this.setCoordinates(moved.lat, moved.lng);
@@ -966,20 +978,34 @@ export class GeofenceSettingsComponent
     });
   }
 
-  deleteGeofence(id: string) {
-    if (!id) return;
-
+  deleteGeofence(geofence: { id: string; name: string }): void {
     // Deleting a geofence releases everyone assigned to it, and anyone left
     // without another one can no longer punch. Say so before it happens.
-    const staffed = this.assignedCount(id);
-    if (staffed > 0) {
-      const ok = confirm(
-        `${staffed} ${staffed === 1 ? 'employee is' : 'employees are'} assigned to this geofence. ` +
-          `Deleting it removes those assignments, and anyone left without another geofence will be unable to punch attendance.\n\nDelete anyway?`,
-      );
-      if (!ok) return;
-    }
+    const staffed = this.assignedCount(geofence.id);
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        width: '420px',
+        panelClass: 'premium-dialog',
+        data: {
+          title: 'Delete geofence',
+          message: 'Delete the geofence',
+          emphasis: geofence.name,
+          messageSuffix: '?',
+          subMessage:
+            staffed > 0
+              ? `${staffed} ${staffed === 1 ? 'employee is' : 'employees are'} assigned to it. Anyone left without another geofence cannot check in.`
+              : undefined,
+          confirmText: 'Delete',
+          icon: 'delete',
+        },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) this.removeGeofence(geofence.id);
+      });
+  }
 
+  private removeGeofence(id: string): void {
     this.workforceService.deleteGeofence(id).subscribe({
       next: (res: any) => {
         const stranded = res?.leftWithoutGeofence ?? 0;
@@ -993,7 +1019,10 @@ export class GeofenceSettingsComponent
         this.loadGeofences();
         this.loadCoverage();
       },
-      error: (err) => console.error('Failed to delete geofence', err),
+      error: () =>
+        this.snack.open('Could not delete the geofence. Try again.', 'Close', {
+          duration: 4000,
+        }),
     });
   }
 

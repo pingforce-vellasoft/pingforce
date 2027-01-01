@@ -265,7 +265,7 @@ import { AuthService } from '../../core/auth/auth.service';
 
       .grid-layout {
         display: grid;
-        grid-template-columns: 380px 1fr;
+        grid-template-columns: 380px minmax(0, 1fr);
         gap: 32px;
       }
 

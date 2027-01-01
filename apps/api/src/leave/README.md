@@ -12,6 +12,9 @@ Implementation branch: `feature/leave-management`.
 - Full-day and first/second-half leave are supported. Half-day requests cover one
   date; complementary halves may coexist, but overlapping halves/full days cannot.
 - Cross-year requests are rejected; submit one request per calendar year.
+- A new year opens by itself: every night (and when a balance is read or leave
+  is requested) last year's entitlement is repeated for the current year. Unused
+  days are not carried over, and a balance an admin already set is kept.
 - All entitlement mutations use one serializable transaction with
   up to two retries on Prisma P2034. Workflow advancement, leave status, balance,
   ledger, and audit writes share that transaction.

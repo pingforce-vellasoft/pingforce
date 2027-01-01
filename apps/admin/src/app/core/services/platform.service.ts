@@ -38,6 +38,22 @@ export class PlatformService {
     return this.http.patch(`/api/v1/tenants/${id}/provisioning`, payload);
   }
 
+  getPortalAccess(tenantId: string): Observable<{ enabled: boolean }> {
+    return this.http.get<{ enabled: boolean }>(
+      `/api/v1/portal-access/${tenantId}`,
+    );
+  }
+
+  setPortalAccess(
+    tenantId: string,
+    enabled: boolean,
+  ): Observable<{ enabled: boolean }> {
+    return this.http.patch<{ enabled: boolean }>(
+      `/api/v1/portal-access/${tenantId}`,
+      { enabled },
+    );
+  }
+
   /** Manually activate a PROVISIONING tenant without email verification. */
   activateTenant(
     id: string,

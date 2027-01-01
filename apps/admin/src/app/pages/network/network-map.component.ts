@@ -568,6 +568,7 @@ const JUNCTION_COLOR = '#6a1b9a';
         z-index: 0;
       }
       .legend {
+        color: #1f2937;
         position: absolute;
         bottom: 14px;
         left: 14px;
