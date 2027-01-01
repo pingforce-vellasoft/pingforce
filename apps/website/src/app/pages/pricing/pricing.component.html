@@ -96,11 +96,18 @@
       >
         ×
       </button>
-      <h3 id="checkout-title">Subscribe to {{ plan.name }}</h3>
-      <p class="modal-sub">
-        {{ plan.priceLabel }} {{ plan.period }}. Enter your details and we'll
-        take you to secure checkout.
-      </p>
+      @if (plan.isTrial) {
+        <h3 id="checkout-title">Start your free trial</h3>
+        <p class="modal-sub">
+          {{ plan.period }}, no card needed. Next you create your workspace.
+        </p>
+      } @else {
+        <h3 id="checkout-title">Subscribe to {{ plan.name }}</h3>
+        <p class="modal-sub">
+          {{ plan.priceLabel }} {{ plan.period }}. Enter your details to
+          continue.
+        </p>
+      }
 
       @if (notice()) {
         <p class="modal-notice">{{ notice() }}</p>
@@ -132,7 +139,7 @@
             class="btn btn-primary btn-lg modal-submit"
             [disabled]="submitting() || !email"
           >
-            {{ submitting() ? 'Starting…' : 'Continue to checkout' }}
+            {{ submitting() ? 'Starting…' : 'Continue' }}
           </button>
         </form>
       }
