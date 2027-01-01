@@ -31,12 +31,15 @@ class _Key implements DeviceSigningKey {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Refuses every registration with [code], or as signed out when it is null.
+/// Refuses every registration with [code], or as signed out when it is null,
+/// unless it [accepts].
 class _Devices implements DevicesRemoteDataSource {
   String? code;
+  bool accepts = false;
 
   @override
   Future<Map<String, dynamic>> bind(DeviceFingerprint f, String key) async {
+    if (accepts) return {};
     if (code == null) AuthSession.instance.isAuthenticated = false;
     final request = RequestOptions(path: '/');
     throw DioException(
@@ -98,6 +101,7 @@ void main() {
           routerConfig: GoRouter(
             routes: [
               GoRoute(path: '/', builder: (_, _) => const DeviceBindingScreen()),
+              GoRoute(path: '/home', builder: (_, _) => const Text('Home page')),
               GoRoute(
                 path: '/auth/login',
                 builder: (_, _) => const Text('Login page'),
@@ -115,6 +119,24 @@ void main() {
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a registered phone stays registered after a restart', (
+    tester,
+  ) async {
+    const storage = FlutterSecureStorage();
+    await storage.write(
+      key: 'user_cache',
+      value: '{"deviceBound":false,"isOnboarded":true}',
+    );
+    devices.accepts = true;
+    await open(tester);
+    await tap(tester, 'Register this device');
+    expect(find.text('Home page'), findsOneWidget);
+
+    await AuthSession.instance.hydrate(storage);
+    expect(AuthSession.instance.deviceBound, isTrue);
+    expect(AuthSession.instance.isOnboarded, isTrue);
+  });
 
   testWidgets("someone else's phone: says so, offers no device change", (
     tester,

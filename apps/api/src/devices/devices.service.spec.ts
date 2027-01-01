@@ -142,6 +142,32 @@ describe('DevicesService — binding', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('accepts a repeat from the phone that is already bound', async () => {
+    const bound = {
+      id: 'dev-row-0',
+      deviceId: BIND_DTO.deviceId,
+      publicKey: BIND_DTO.publicKey,
+    };
+    const { service, prisma } = makeService({ activeBinding: bound });
+
+    await expect(service.bindDevice(ACTOR, BIND_DTO)).resolves.toBe(bound);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('refuses the same device id with another key', async () => {
+    const { service } = makeService({
+      activeBinding: {
+        id: 'dev-row-0',
+        deviceId: BIND_DTO.deviceId,
+        publicKey: 'another-key',
+      },
+    });
+
+    await expect(service.bindDevice(ACTOR, BIND_DTO)).rejects.toMatchObject({
+      response: { errorCode: 'DEVICE-008' },
+    });
+  });
+
   it('refuses a handset already bound to another employee', async () => {
     const { service } = makeService({
       deviceById: {
