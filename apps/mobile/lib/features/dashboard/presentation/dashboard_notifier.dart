@@ -54,9 +54,6 @@ class DashboardNotifier extends Notifier<DashboardState> {
     final isAdmin =
         user != null &&
         AppUserRoleX.fromRoleCode(user.role) == AppUserRole.admin;
-    // Geolocation actions (visit logging) are field-employee only.
-    final isFieldRole =
-        user != null && AppUserRoleX.fromRoleCode(user.role).isFieldRole;
     final attendanceEnabled = user?.isAttendanceEnabled ?? false;
 
     final result = await _repo.getSummary();
@@ -76,7 +73,6 @@ class DashboardNotifier extends Notifier<DashboardState> {
           quickActions: _buildQuickActions(
             summary,
             isAdmin: isAdmin,
-            isFieldRole: isFieldRole,
             attendanceEnabled: attendanceEnabled,
           ),
           activityFeed: _mapActivity(summary.activityFeed),
@@ -228,7 +224,6 @@ class DashboardNotifier extends Notifier<DashboardState> {
   List<QuickAction> _buildQuickActions(
     DashboardSummaryModel summary, {
     bool isAdmin = false,
-    bool isFieldRole = false,
     bool attendanceEnabled = false,
   }) {
     final actions = <QuickAction>[];
@@ -377,11 +372,12 @@ class DashboardNotifier extends Notifier<DashboardState> {
     }
   }
 
-  void openNotifications(BuildContext context) {
-    context.push('/notifications');
+  /// The bell counts again on the way back, when some have been read.
+  Future<void> openNotifications(BuildContext context) async {
+    await context.push('/notifications');
+    await refresh();
   }
 
-  void goToActivityFeed(BuildContext context) {
-    context.push('/notifications');
-  }
+  Future<void> goToActivityFeed(BuildContext context) =>
+      openNotifications(context);
 }

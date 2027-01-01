@@ -17,6 +17,7 @@ export function portalRoute(deepLink: string | null): string | null {
   if (!deepLink) return null;
   const fault = /^\/faults\/([\w-]+)$/.exec(deepLink);
   if (fault) return `/dashboard/crm/faults/${fault[1]}`;
+  if (deepLink.startsWith('/visits/')) return '/dashboard/workforce/visits';
   if (deepLink === '/leave') return '/dashboard/workforce/leaves';
   return null;
 }

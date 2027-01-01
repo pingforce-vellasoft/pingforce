@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../core/navigation/open_over_tabs.dart';
 import '../../../core/theme/theme.dart';
 import '../data/models/notification_model.dart';
 import 'notification_notifier.dart';
@@ -32,7 +32,7 @@ class _NotificationCenterScreenState
     ref.read(notificationNotifierProvider.notifier).markRead(n.id);
     final route = n.deepLinkRoute;
     if (route != null && route.isNotEmpty) {
-      context.push(route);
+      context.openOverTabs(route);
     }
   }
 

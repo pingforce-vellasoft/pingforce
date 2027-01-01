@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/navigation/open_over_tabs.dart';
 import '../../../injection_container.dart';
 import '../../auth/presentation/sign_out.dart';
 import '../data/profile_remote_data_source.dart';
@@ -77,7 +78,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 icon: Icons.event_available_rounded,
                 title: 'Attendance History',
                 subtitle: 'Your past attendance sessions',
-                onTap: () => context.push('/attendance/history'),
+                onTap: () => context.openOverTabs('/attendance/history'),
               ),
 
               const SizedBox(height: 16),
