@@ -614,6 +614,20 @@ export class RbacService {
       );
     }
 
+    // Without these nobody in the workspace could open the roles page again.
+    if (
+      role.isSystem &&
+      role.code === 'ADMIN_MANAGER' &&
+      ['READ', 'UPDATE'].some(
+        (action) =>
+          !found.some((p) => p.module === 'ROLES' && p.action === action),
+      )
+    ) {
+      throw new BadRequestException(
+        'The admin role must keep ROLES READ and UPDATE, or nobody could change permissions any more',
+      );
+    }
+
     // The portal sends only which permissions are ticked. Falling back to OWN
     // here would cut a tenant admin down to their own records, so a permission
     // keeps its scope and a built-in role gets its normal one.

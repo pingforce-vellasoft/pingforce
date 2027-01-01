@@ -13,6 +13,7 @@ import {
   VisitsService,
   Visit,
   VisitEmployee,
+  VISIT_PAGE_SIZE,
 } from '../../core/services/visits.service';
 import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
 import {
@@ -184,6 +185,13 @@ const STATUS_FILTERS = [
       @if (visits().length === 0) {
         <div class="empty-state">No visits found for this filter.</div>
       }
+      @if (hasMore()) {
+        <div class="load-more">
+          <button mat-stroked-button type="button" (click)="loadMore()">
+            Show more visits
+          </button>
+        </div>
+      }
     </mat-card>
   `,
   styles: [
@@ -233,6 +241,10 @@ const STATUS_FILTERS = [
       }
       .ml-2 {
         margin-left: 8px;
+      }
+      .load-more {
+        padding: 16px;
+        text-align: center;
       }
       .empty-state {
         padding: 48px;
@@ -317,6 +329,7 @@ export class VisitsComponent implements OnInit {
   ];
 
   readonly visits = signal<Visit[]>([]);
+  readonly hasMore = signal(false);
   readonly statusFilter = signal<string>('ALL');
   private employees: VisitEmployee[] = [];
 
@@ -334,11 +347,31 @@ export class VisitsComponent implements OnInit {
   }
 
   loadVisits(): void {
+    this.loadPage([]);
+  }
+
+  loadMore(): void {
+    this.loadPage(this.visits());
+  }
+
+  /** Reads the page after `shown` and adds it. */
+  private loadPage(shown: Visit[]): void {
     const status = this.statusFilter();
-    this.visitsService.getVisits(status === 'ALL' ? {} : { status }).subscribe({
-      next: (visits) => this.visits.set(visits),
-      error: (err) => console.error('Failed to load visits', err),
-    });
+    this.visitsService
+      .getVisits(
+        status === 'ALL' ? {} : { status },
+        VISIT_PAGE_SIZE,
+        shown[shown.length - 1]?.id,
+      )
+      .subscribe({
+        next: (page) => {
+          // A slow answer for a filter that is no longer chosen.
+          if (status !== this.statusFilter()) return;
+          this.visits.set([...shown, ...page]);
+          this.hasMore.set(page.length === VISIT_PAGE_SIZE);
+        },
+        error: (err) => console.error('Failed to load visits', err),
+      });
   }
 
   canAssign(visit: Visit): boolean {

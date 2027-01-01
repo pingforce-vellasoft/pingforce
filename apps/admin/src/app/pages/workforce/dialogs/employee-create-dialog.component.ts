@@ -96,6 +96,15 @@ import { RbacService, Role } from '../../../core/services/rbac.service';
                 <label>Joining Date</label>
                 <input formControlName="joiningDate" type="date" />
               </div>
+              @if (isEdit) {
+                <div class="input-group">
+                  <label>Status</label>
+                  <select formControlName="employmentStatus">
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
+                  </select>
+                </div>
+              }
               @if (!isEdit) {
                 <div class="input-group">
                   <label>Role (grants login access)</label>
@@ -108,6 +117,19 @@ import { RbacService, Role } from '../../../core/services/rbac.service';
                 </div>
               }
             </div>
+
+            @if (isEdit && form.value.employmentStatus === 'INACTIVE') {
+              <p class="hint warn">
+                <mat-icon>info</mat-icon> An inactive employee cannot sign in
+                and is left out of assignment lists.
+              </p>
+            }
+            @if (isEdit && form.get('primaryEmail')?.hasError('required')) {
+              <p class="hint warn">
+                <mat-icon>info</mat-icon> This employee has a login, so the
+                email cannot be empty.
+              </p>
+            }
 
             @if (
               !isEdit &&
@@ -226,6 +248,7 @@ export class EmployeeCreateDialogComponent implements OnInit {
     primaryMobile: [''],
     joiningDate: [''],
     employmentType: [''],
+    employmentStatus: ['ACTIVE'],
     roleId: [''],
   });
 
@@ -240,7 +263,12 @@ export class EmployeeCreateDialogComponent implements OnInit {
         primaryMobile: emp.primaryMobile ?? '',
         joiningDate: emp.joiningDate ? emp.joiningDate.slice(0, 10) : '',
         employmentType: emp.employmentType ?? '',
+        employmentStatus: emp.employmentStatus ?? 'ACTIVE',
       });
+      if (emp.userId) {
+        this.form.controls.primaryEmail.addValidators(Validators.required);
+        this.form.controls.primaryEmail.updateValueAndValidity();
+      }
       // Employee code is the tenant-scoped identifier — never editable.
       this.form.get('employeeCode')?.disable();
       return; // roles list is only needed when provisioning a new login account
@@ -262,10 +290,15 @@ export class EmployeeCreateDialogComponent implements OnInit {
         .update(this.data!.employee!.id, {
           firstName: v.firstName!,
           lastName: v.lastName!,
-          primaryEmail: v.primaryEmail || undefined,
-          primaryMobile: v.primaryMobile || undefined,
-          joiningDate: v.joiningDate || undefined,
-          employmentType: v.employmentType || undefined,
+          primaryEmail: v.primaryEmail || null,
+          primaryMobile: v.primaryMobile || null,
+          joiningDate: v.joiningDate || null,
+          employmentType: v.employmentType || null,
+          // Sent only when changed: the server signs the person out on it.
+          ...(v.employmentStatus !==
+            (this.data!.employee!.employmentStatus ?? 'ACTIVE') && {
+            employmentStatus: v.employmentStatus ?? 'ACTIVE',
+          }),
         })
         .subscribe({
           next: () => {

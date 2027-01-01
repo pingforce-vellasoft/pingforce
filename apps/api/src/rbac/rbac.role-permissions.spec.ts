@@ -83,15 +83,36 @@ describe('RbacService.updateRolePermissions', () => {
     'a permission added to %s (built-in: %s) gets scope %s',
     async (code, isSystem, dataScope) => {
       const { service, prisma } = makeService(
-        [{ id: 'p1', module: 'EMPLOYEES', action: 'READ' }],
+        [
+          { id: 'p1', module: 'EMPLOYEES', action: 'READ' },
+          { id: 'p2', module: 'ROLES', action: 'READ' },
+          { id: 'p3', module: 'ROLES', action: 'UPDATE' },
+        ],
         { code, isSystem },
       );
-      await service.updateRolePermissions('t1', 'r1', ['p1']);
+      await service.updateRolePermissions('t1', 'r1', ['p1', 'p2', 'p3']);
       expect(prisma.rolePermission.createMany).toHaveBeenCalledWith({
-        data: [{ roleId: 'r1', permissionId: 'p1', dataScope }],
+        data: ['p1', 'p2', 'p3'].map((permissionId) => ({
+          roleId: 'r1',
+          permissionId,
+          dataScope,
+        })),
       });
     },
   );
+
+  it('does not let the admin role lose the right to manage roles', async () => {
+    const { service, prisma } = makeService(
+      [{ id: 'p1', module: 'ROLES', action: 'READ' }],
+      { code: 'ADMIN_MANAGER', isSystem: true },
+    );
+    for (const ids of [['p1'], []]) {
+      await expect(
+        service.updateRolePermissions('t1', 'r1', ids),
+      ).rejects.toThrow(/admin role must keep/);
+    }
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
 
   it('refuses unknown permission ids with 400, before touching grants', async () => {
     const { service, prisma } = makeService([{ id: 'p1', module: 'LEADS' }]);

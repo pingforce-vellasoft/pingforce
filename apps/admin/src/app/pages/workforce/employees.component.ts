@@ -54,7 +54,13 @@ import { AuthService } from '../../core/auth/auth.service';
           <ng-container matColumnDef="login">
             <th mat-header-cell *matHeaderCellDef>Login</th>
             <td mat-cell *matCellDef="let e">
-              {{ e.userId ? 'Yes' : 'No' }}
+              {{
+                e.employmentStatus === 'INACTIVE'
+                  ? 'Inactive'
+                  : e.userId
+                    ? 'Yes'
+                    : 'No'
+              }}
             </td>
           </ng-container>
           <ng-container matColumnDef="actions">
