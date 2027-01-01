@@ -73,12 +73,14 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       // the code, since matching human-readable text breaks whenever the
       // wording or the error body shape changes.
       //
-      // DEVICE-007 (nothing bound to the account) lands here too: both end at
+      // DEVICE-007 (nothing bound to the account) and DEVICE-008 (another key is
+      // bound, e.g. after the app was reinstalled) land here too: all end at
       // the same place for the employee — this handset cannot punch until an
       // admin binds it.
       final isUntrustedDevice =
           errorCode == 'UNTRUSTED_DEVICE' ||
           errorCode == 'DEVICE-007' ||
+          errorCode == 'DEVICE-008' ||
           (status == 401 &&
               (serverMessage ?? '').toLowerCase().contains('untrusted device'));
       if (isUntrustedDevice) {

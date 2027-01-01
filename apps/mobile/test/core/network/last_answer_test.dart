@@ -87,6 +87,42 @@ void main() {
     expect(await storage.readAll(), isEmpty);
   });
 
+  test('an answer that needed a renewed login is remembered too', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      'jwt_token': 'old',
+      'refresh_token': 'r1',
+    });
+    final backend = await HttpServer.bind('127.0.0.1', 0);
+    backend.listen((request) {
+      final renewing = request.uri.path == '/api/v1/auth/refresh';
+      final known =
+          request.headers.value('authorization') == 'Bearer new' || renewing;
+      request.response
+        ..statusCode = known ? 200 : 401
+        ..headers.contentType = ContentType.json
+        ..write(
+          jsonEncode(
+            renewing
+                ? {'access_token': 'new', 'refresh_token': 'r2'}
+                : {'name': 'Site'},
+          ),
+        )
+        ..close();
+    });
+    final url = 'http://127.0.0.1:${backend.port}';
+    await (Dio(BaseOptions(baseUrl: url))
+          ..interceptors.add(
+            TokenInterceptor(secureStorage: storage, baseUrl: url),
+          )
+          ..interceptors.add(LastAnswerInterceptor(storage)))
+        .get<dynamic>(_visits);
+    await backend.close(force: true);
+
+    server.reachable = false;
+    final answer = await client().get<dynamic>(_visits);
+    expect(answer.data, {'name': 'Site'});
+  });
+
   test('losing the connection while renewing keeps the session', () async {
     FlutterSecureStorage.setMockInitialValues({
       'jwt_token': 'old',

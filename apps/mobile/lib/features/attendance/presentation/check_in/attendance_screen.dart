@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme.dart';
 import 'check_in_state.dart';
@@ -181,6 +182,25 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
                       AppSpacing.sectionGapBox,
                     ],
 
+                    // ── Why a check-in was refused ─────────────────────
+                    if (state.status == CheckInScreenStatus.error &&
+                        state.errorMessage != null) ...[
+                      _GeofenceMessageCard(
+                        icon: Icons.error_outline_rounded,
+                        color: Theme.of(context).colorScheme.error,
+                        title: 'Check-in did not work',
+                        message: state.errorMessage!,
+                        action: state.errorCode == 'UNTRUSTED_DEVICE'
+                            ? TextButton(
+                                onPressed: () =>
+                                    context.push('/device/change-request'),
+                                child: const Text('Request device change'),
+                              )
+                            : null,
+                      ),
+                      AppSpacing.sectionGapBox,
+                    ],
+
                     // ── Today's summary: punches, leave balance ────────
                     if (state.today != null) ...[
                       AttendanceDaySummaryCard(today: state.today!),
@@ -357,12 +377,14 @@ class _GeofenceMessageCard extends StatelessWidget {
     required this.color,
     required this.title,
     required this.message,
+    this.action,
   });
 
   final IconData icon;
   final Color color;
   final String title;
   final String message;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -395,6 +417,7 @@ class _GeofenceMessageCard extends StatelessWidget {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
+                ?action,
               ],
             ),
           ),

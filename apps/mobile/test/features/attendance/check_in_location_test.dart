@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dartz/dartz.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -45,6 +46,7 @@ class _Gps extends GeolocatorPlatform {
 
 class _Attendance implements AttendanceRepository {
   ActiveSessionInfo? open;
+  bool registered = true;
 
   @override
   Future<Either<Failure, AttendancePolicy>> getPolicy() async => const Right(
@@ -62,8 +64,9 @@ class _Attendance implements AttendanceRepository {
   );
 
   @override
-  Future<Either<Failure, void>> prepareDeviceSigning() async =>
-      const Right(null);
+  Future<Either<Failure, void>> prepareDeviceSigning() async => registered
+      ? const Right(null)
+      : const Left(UntrustedDeviceFailure('other key'));
 
   @override
   Future<Either<Failure, AttendanceToday>> getToday() async =>
@@ -74,8 +77,13 @@ class _Attendance implements AttendanceRepository {
 }
 
 class _Fences implements GeofenceRepository {
+  bool reachable = true;
+
   @override
-  Future<Either<Failure, List<Geofence>>> getGeofences() async => const Right([
+  Future<Either<Failure, List<Geofence>>> getGeofences() async =>
+      reachable ? const Right(_zones) : const Left(ServerFailure('offline'));
+
+  static const _zones = [
     Geofence(
       id: 'g1',
       name: 'Site',
@@ -83,17 +91,20 @@ class _Fences implements GeofenceRepository {
       longitude: 79.41,
       radiusMeters: 150,
     ),
-  ]);
+  ];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+class _Context extends Fake implements BuildContext {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   Hive.init(Directory.systemTemp.createTempSync('pingforce_test').path);
   late _Gps gps;
   late _Attendance attendance;
+  late _Fences fences;
   late ProviderContainer container;
 
   setUp(() async {
@@ -103,7 +114,8 @@ void main() {
     attendance = _Attendance();
     sl.registerSingleton<AttendanceRepository>(attendance);
     sl.registerSingleton<GetTodayQuery>(GetTodayQuery(attendance));
-    sl.registerSingleton<GeofenceRepository>(_Fences());
+    fences = _Fences();
+    sl.registerSingleton<GeofenceRepository>(fences);
     // An office role, so that no background tracking starts.
     AuthSession.instance.roleCode = 'ADMIN_MANAGER';
     container = ProviderContainer(
@@ -126,6 +138,41 @@ void main() {
 
     gps.latitude = 13.61;
     await notifier.recheckLocation();
+    expect(
+      container.read(checkInNotifierProvider).status,
+      CheckInScreenStatus.readyToCheckIn,
+    );
+  });
+
+  test('a zone that cannot be loaded is not "not set up"', () async {
+    final notifier = container.read(checkInNotifierProvider.notifier);
+    fences.reachable = false;
+    await notifier.initialise();
+    expect(
+      container.read(checkInNotifierProvider).errorCode,
+      'ZONE_NOT_LOADED',
+    );
+
+    // The button looks again; it must not send a check-in without a zone.
+    fences.reachable = true;
+    await notifier.onCheckInTap(_Context());
+    expect(
+      container.read(checkInNotifierProvider).status,
+      CheckInScreenStatus.readyToCheckIn,
+    );
+  });
+
+  test('an unregistered phone is told before the first check-in', () async {
+    final notifier = container.read(checkInNotifierProvider.notifier);
+    attendance.registered = false;
+    await notifier.initialise();
+    await notifier.recheckLocation();
+    final state = container.read(checkInNotifierProvider);
+    expect(state.errorCode, 'UNTRUSTED_DEVICE');
+    expect(state.errorMessage, contains('not registered'));
+
+    attendance.registered = true;
+    await notifier.onCheckInTap(_Context());
     expect(
       container.read(checkInNotifierProvider).status,
       CheckInScreenStatus.readyToCheckIn,
