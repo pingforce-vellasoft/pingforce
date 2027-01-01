@@ -7,12 +7,14 @@ function make() {
   const scheduler = {
     autoCheckoutOpenSessions: jest.fn().mockResolvedValue(undefined),
   };
+  const leaveYear = { openCurrentYear: jest.fn().mockResolvedValue(0) };
   const controller = new QaJobsController(
     engine as never,
     sla as never,
     scheduler as never,
+    leaveYear as never,
   );
-  return { controller, engine, sla, scheduler };
+  return { controller, engine, sla, scheduler, leaveYear };
 }
 const admin = { user: { roleCode: 'ADMIN_MANAGER' } };
 
@@ -39,6 +41,14 @@ describe('QaJobsController', () => {
     expect(scheduler.autoCheckoutOpenSessions).toHaveBeenCalledWith(
       new Date(asOf),
     );
+  });
+
+  it('opens the leave year of the given instant', async () => {
+    process.env.PINGFORCE_ENV = 'qa';
+    const { controller, leaveYear } = make();
+    const asOf = '2030-01-01T00:10:00.000Z';
+    await controller.run('leave-open-year', { asOf }, admin);
+    expect(leaveYear.openCurrentYear).toHaveBeenCalledWith(new Date(asOf));
   });
 
   it('refuses non-admins and unknown jobs', async () => {

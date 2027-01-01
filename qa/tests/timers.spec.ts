@@ -300,3 +300,61 @@ test('P3-LV-13 an admin sets an employee leave entitlement', async ({
   expect((await put(admin, -1)).status()).toBe(400);
   expect((await put(admin, 1.25)).status()).toBe(400);
 });
+
+test('a new year repeats the leave entitlements, without overwriting any', async ({
+  request,
+  accounts,
+}) => {
+  const admin = bearer(accounts.admin);
+  const rows = (await (
+    await request.get('/api/v1/employees', { headers: admin })
+  ).json()) as { id: string; employeeCode: string }[];
+  const id = rows.find((r) => r.employeeCode === 'QA-REPORT')!.id;
+  const types = (await (
+    await request.get('/api/v1/leaves/types', { headers: admin })
+  ).json()) as { id: string; code: string }[];
+  const leaveTypeId = types.find((t) => t.code === 'QA_ANNUAL')!.id;
+  // Years no other case touches.
+  const oldYear = new Date().getUTCFullYear() + 5;
+  const newYear = oldYear + 1;
+  const put = async (year: number, totalDays: number) =>
+    expect(
+      (
+        await request.put(`/api/v1/leaves/balance/${id}`, {
+          headers: admin,
+          data: { leaveTypeId, year, totalDays },
+        })
+      ).status(),
+    ).toBe(200);
+  const openYear = async () => {
+    const res = await runJob(
+      request,
+      accounts.admin,
+      'leave-open-year',
+      `${newYear}-01-01T00:10:00.000Z`,
+    );
+    expect(res.status(), await res.text()).toBe(200);
+  };
+  const balance = async () =>
+    (
+      (await (
+        await request.get(`/api/v1/leaves/balance/${id}?year=${newYear}`, {
+          headers: admin,
+        })
+      ).json()) as {
+        leaveTypeId: string;
+        totalDays: number;
+        availableDays: number;
+      }[]
+    ).filter((b) => b.leaveTypeId === leaveTypeId);
+
+  await put(oldYear, 12);
+  await openYear();
+  expect(await balance()).toHaveLength(1);
+  // An entitlement the admin set for the new year survives another run.
+  await put(newYear, 7);
+  await openYear();
+  expect(await balance()).toEqual([
+    expect.objectContaining({ totalDays: 7, availableDays: 7 }),
+  ]);
+});

@@ -186,6 +186,54 @@ export class LeaveTransactionRepository {
       where: { tenantId, employeeId, leaveTypeId, year, deletedAt: null },
     });
   }
+  /**
+   * Opens a leave year: everyone with an entitlement last year gets the same
+   * entitlement, unused days are not carried over. Rows that already exist
+   * (also ones an admin set or deleted) are left alone. Limited to one
+   * employee when given. Returns how many balances were added.
+   */
+  async openYear(
+    year: number,
+    owner?: { tenantId: string; employeeId: string },
+  ): Promise<number> {
+    const batch = 1000;
+    let added = 0;
+    for (let after: string | undefined; ; ) {
+      const previous = await this.client.leaveBalance.findMany({
+        where: {
+          ...owner,
+          year: year - 1,
+          deletedAt: null,
+          employee: { deletedAt: null },
+          leaveType: { deletedAt: null },
+        },
+        select: {
+          id: true,
+          tenantId: true,
+          employeeId: true,
+          leaveTypeId: true,
+          totalDays: true,
+        },
+        orderBy: { id: 'asc' },
+        take: batch,
+        ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+      });
+      if (previous.length > 0) {
+        const { count } = await this.client.leaveBalance.createMany({
+          data: previous.map(({ id: _id, totalDays, ...key }) => ({
+            ...key,
+            year,
+            totalDays,
+            availableDays: totalDays,
+          })),
+          skipDuplicates: true,
+        });
+        added += count;
+      }
+      if (previous.length < batch) return added;
+      after = previous[previous.length - 1].id;
+    }
+  }
   async changeBalance(
     tenantId: string,
     id: string,

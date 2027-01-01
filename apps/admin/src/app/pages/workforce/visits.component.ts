@@ -431,6 +431,7 @@ export class VisitsComponent implements OnInit {
       'warn',
       () => this.visitsService.cancel(visit.id),
       'Visit cancelled',
+      { confirmText: 'Cancel visit', cancelText: 'Keep visit' },
     );
   }
 
@@ -441,11 +442,19 @@ export class VisitsComponent implements OnInit {
     color: string,
     action: () => ReturnType<VisitsService['approve']>,
     successMessage: string,
+    buttons: { confirmText?: string; cancelText?: string } = {},
   ): void {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '420px',
       panelClass: 'premium-dialog',
-      data: { title, message, confirmText: title.split(' ')[0], color, icon },
+      data: {
+        title,
+        message,
+        confirmText: title.split(' ')[0],
+        color,
+        icon,
+        ...buttons,
+      },
     });
     dialogRef.afterClosed().subscribe((confirmed) => {
       if (!confirmed) return;

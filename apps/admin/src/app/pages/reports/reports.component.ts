@@ -327,6 +327,7 @@ import { AuthService } from '../../core/auth/auth.service';
       }
       .status-chip {
         background: #eeeeee;
+        color: #212121;
         border-radius: 12px;
         padding: 4px 12px;
         font-size: 12px;

@@ -400,6 +400,7 @@ export interface GeofenceEmployeesDialogData {
         flex-wrap: wrap;
         font-size: 12px;
         background: #f5f7fa;
+        color: #1f2937;
         border-radius: 8px;
         padding: 8px 12px;
         margin-bottom: 12px;

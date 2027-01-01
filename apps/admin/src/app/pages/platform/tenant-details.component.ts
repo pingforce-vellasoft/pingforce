@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { PlatformService } from '../../core/services/platform.service';
 import { NetworkService } from '../../core/services/network.service';
@@ -12,7 +12,10 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import {
+  MatSlideToggleChange,
+  MatSlideToggleModule,
+} from '@angular/material/slide-toggle';
 
 @Component({
   selector: 'app-tenant-details',
@@ -283,6 +286,26 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
                     <option value="EDIT">Edit</option>
                     <option value="FULL">Full</option>
                   </select>
+                </span>
+              </div>
+            </mat-card-content>
+          </mat-card>
+          <!-- Customer Portal Card (3.8_CustomerPortal BR-8.1) -->
+          <mat-card class="detail-card">
+            <mat-card-header>
+              <mat-icon mat-card-avatar class="card-icon">groups</mat-icon>
+              <mat-card-title>Customer Portal</mat-card-title>
+            </mat-card-header>
+            <mat-card-content class="card-content">
+              <div class="info-row">
+                <span class="label">Module Enabled</span>
+                <span class="value">
+                  <mat-slide-toggle
+                    aria-label="Customer portal enabled"
+                    [checked]="portalEnabled() ?? false"
+                    [disabled]="portalEnabled() === null"
+                    (change)="setPortalAccess($event)"
+                  ></mat-slide-toggle>
                 </span>
               </div>
             </mat-card-content>
@@ -724,6 +747,8 @@ export class TenantDetailsComponent implements OnInit {
   editMode = false;
   editData: any = {};
   tenantId = '';
+  /** null until loaded, or when it could not be read. */
+  readonly portalEnabled = signal<boolean | null>(null);
 
   networkAccess: { enabled: boolean; employeeAccess: string } = {
     enabled: false,
@@ -743,7 +768,33 @@ export class TenantDetailsComponent implements OnInit {
     if (this.tenantId) {
       this.loadTenant();
       this.loadNetworkAccess();
+      this.platformService.getPortalAccess(this.tenantId).subscribe({
+        next: ({ enabled }) => this.portalEnabled.set(enabled),
+        // The switch stays off limits while its real state is unknown.
+        error: () => this.portalEnabled.set(null),
+      });
     }
+  }
+
+  setPortalAccess(change: MatSlideToggleChange): void {
+    this.platformService
+      .setPortalAccess(this.tenantId, change.checked)
+      .subscribe({
+        next: ({ enabled }) => {
+          this.portalEnabled.set(enabled);
+          this.snackBar.open(
+            `Customer portal switched ${enabled ? 'on' : 'off'}`,
+            'Close',
+            { duration: 3000 },
+          );
+        },
+        error: () => {
+          change.source.checked = !change.checked;
+          this.snackBar.open('Could not change the customer portal', 'Close', {
+            duration: 3000,
+          });
+        },
+      });
   }
 
   loadNetworkAccess() {
