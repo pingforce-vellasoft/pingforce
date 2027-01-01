@@ -50,7 +50,9 @@ COPY --from=builder /app/dist/apps/api ./dist/apps/api
 
 # Create a non-root user and group for better security
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-RUN chown -R appuser:appgroup /app
+# uploads must exist here with the right owner: a new volume mounted on it copies
+# that owner, and without it the non-root user could not save a file.
+RUN mkdir -p /app/uploads && chown -R appuser:appgroup /app
 USER appuser
 
 # Expose the API port (defaults to 3000 in NestJS)
