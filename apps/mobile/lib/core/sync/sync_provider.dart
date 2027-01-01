@@ -402,7 +402,7 @@ class SyncNotifier extends Notifier<SyncState> {
         }
       } catch (e) {
         for (final item in chunk) {
-          markFailed(item.id, e.toString());
+          markFailed(item.id, e is StateError ? e.message : e.toString());
         }
       }
 

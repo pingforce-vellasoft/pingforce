@@ -93,8 +93,11 @@ class TokenInterceptor extends QueuedInterceptor {
     try {
       options.extra['__retried__'] = true;
       options.headers['Authorization'] = 'Bearer $newToken';
-      final response = await Dio(BaseOptions(baseUrl: baseUrl))
-          .fetch<dynamic>(options);
+      // Its answer skips the interceptors of the original client, so the store
+      // for offline use has to be on this one as well.
+      final retry = Dio(BaseOptions(baseUrl: baseUrl))
+        ..interceptors.add(LastAnswerInterceptor(secureStorage));
+      final response = await retry.fetch<dynamic>(options);
       return handler.resolve(response);
     } on DioException catch (retryErr) {
       return handler.next(retryErr);

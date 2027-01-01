@@ -94,8 +94,10 @@ class CheckInNotifier extends Notifier<CheckInState> {
       isOnline: ref.read(isOnlineProvider),
     );
 
+    var registered = true;
     if (ref.read(isOnlineProvider)) {
-      await sl<AttendanceRepository>().prepareDeviceSigning();
+      final prepared = await sl<AttendanceRepository>().prepareDeviceSigning();
+      registered = !_isUntrustedDeviceFailure(prepared);
     }
 
     // Restore any open session BEFORE acquiring GPS. Attendance state lives on
@@ -108,6 +110,9 @@ class CheckInNotifier extends Notifier<CheckInState> {
     // Already on duty: the location check ends in "ready to check in" and would
     // take the Check Out button away. Check-out reads its own location.
     if (state.status == CheckInScreenStatus.alreadyCheckedIn) return;
+
+    // Say so now, not after a day of check-ins that will all be refused.
+    if (!registered) return _showUntrustedDevice();
 
     await _acquireGps();
   }
@@ -222,7 +227,13 @@ class CheckInNotifier extends Notifier<CheckInState> {
       CheckInScreenStatus.error,
     };
     if (!waiting.contains(state.status)) return;
-    state = state.copyWith(isMockLocationDetected: false, errorMessage: null);
+    // Another place does not help an unregistered phone.
+    if (state.errorCode == 'UNTRUSTED_DEVICE') return;
+    state = state.copyWith(
+      isMockLocationDetected: false,
+      errorMessage: null,
+      errorCode: null,
+    );
     await _acquireGps();
   }
 
@@ -338,6 +349,22 @@ class CheckInNotifier extends Notifier<CheckInState> {
 
     final result = await sl<GeofenceRepository>().getGeofences();
 
+    // Not loaded is not the same as not set up: an admin cannot help here.
+    if (result.isLeft()) {
+      state = state.copyWith(
+        location: location,
+        gpsAccuracy: accuracyLevel,
+        status: CheckInScreenStatus.error,
+        buttonMode: CheckInButtonMode.error,
+        errorMessage: ref.read(isOnlineProvider)
+            ? 'Could not load your check-in zone. Try again.'
+            : 'Your check-in zone is not on this phone yet. Connect to the '
+                  'internet once, then try again.',
+        errorCode: 'ZONE_NOT_LOADED',
+      );
+      return;
+    }
+
     final fences = result.getOrElse(() => const <Geofence>[]);
 
     // State 1 — tenant has not configured any geofence / go-location yet.
@@ -432,6 +459,14 @@ class CheckInNotifier extends Notifier<CheckInState> {
       return;
     }
 
+    // Nothing to send yet: the button tries the failed step again.
+    if (state.status == CheckInScreenStatus.error &&
+        const {'ZONE_NOT_LOADED', 'GPS_TIMEOUT'}.contains(state.errorCode)) {
+      return recheckLocation();
+    }
+
+    if (state.errorCode == 'UNTRUSTED_DEVICE') return initialise();
+
     final location = state.location;
     if (location == null) {
       state = state.copyWith(
@@ -505,16 +540,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
     // admin-approved change request — so an untrusted device is surfaced to the
     // employee, never resolved behind their back.
     if (result.isLeft() && _isUntrustedDeviceFailure(result)) {
-      state = state.copyWith(
-        status: CheckInScreenStatus.error,
-        buttonMode: CheckInButtonMode.error,
-        errorMessage:
-            'This device is not registered to your account. Request a device '
-            'change from your profile to punch from this handset.',
-        // The screen keys the "Request device change" action off this code —
-        // matching the message text would break on any wording change.
-        errorCode: 'UNTRUSTED_DEVICE',
-      );
+      _showUntrustedDevice();
       return;
     }
 
@@ -586,6 +612,20 @@ class CheckInNotifier extends Notifier<CheckInState> {
         }
         unawaited(refreshToday());
       },
+    );
+  }
+
+  void _showUntrustedDevice() {
+    state = state.copyWith(
+      status: CheckInScreenStatus.error,
+      buttonMode: CheckInButtonMode.error,
+      errorMessage:
+          'This phone is not registered for your attendance. This also happens '
+          'after the app was installed again. Ask your administrator for a '
+          'device change.',
+      // The screen keys the "Request device change" action off this code —
+      // matching the message text would break on any wording change.
+      errorCode: 'UNTRUSTED_DEVICE',
     );
   }
 
@@ -713,14 +753,14 @@ class CheckInNotifier extends Notifier<CheckInState> {
       showSuccessOverlay: true,
       checkInResult: CheckInResult(
         attendanceId: clientRef,
-        checkInTime: now,
+        checkInTime: now.toLocal(),
         shiftName: state.shift?.shiftName ?? 'Attendance',
         branchName: 'Main Branch',
         isOffline: true,
       ),
       activeSession: ActiveSession(
         sessionId: clientRef,
-        checkInTime: now,
+        checkInTime: now.toLocal(),
         shiftName: state.shift?.shiftName ?? 'Attendance',
         checkInGeofenceId: state.geofence?.id,
         checkInGeofenceName: state.geofence?.name,

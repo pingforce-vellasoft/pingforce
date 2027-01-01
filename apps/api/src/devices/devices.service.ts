@@ -589,8 +589,11 @@ export class DevicesService {
           manufacturer: request.newManufacturer,
           createdBy: actor.userId,
         },
+        // The same handset can come back with a new key, e.g. after the app was
+        // reinstalled. Its old key has to go, or the approval changes nothing.
         update: {
           employeeId: request.employeeId,
+          publicKey: '',
           isTrusted: true,
           revokedAt: null,
           revokedReason: null,

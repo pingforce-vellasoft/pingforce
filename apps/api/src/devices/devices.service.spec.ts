@@ -266,6 +266,16 @@ describe('DevicesService — approval', () => {
     );
   });
 
+  it('drops the old key, so a reinstalled app on the same phone can register', async () => {
+    const { service, prisma } = makeService({ request: pendingRequest });
+
+    await service.approveChangeRequest(ACTOR, 'req1');
+
+    const upsert = prisma.employeeDevice.upsert.mock.calls[0][0];
+    expect(upsert.create.publicKey).toBe('');
+    expect(upsert.update.publicKey).toBe('');
+  });
+
   it('leaves the change applied when session revocation fails', async () => {
     const { service, sessions } = makeService({ request: pendingRequest });
     sessions.revokeAllForUser.mockRejectedValueOnce(new Error('redis down'));

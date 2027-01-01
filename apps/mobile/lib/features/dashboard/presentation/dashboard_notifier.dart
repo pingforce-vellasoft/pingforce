@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +9,9 @@ import '../../../core/network/connectivity_provider.dart';
 import '../../../core/sync/sync_provider.dart';
 import '../../../core/sync/sync_state.dart';
 import '../../../injection_container.dart';
+import '../../attendance/domain/repositories/attendance_repository.dart';
 import '../../auth/domain/repositories/auth_repository.dart';
+import '../../geofences/domain/repositories/geofence_repository.dart';
 import '../data/models/dashboard_summary_model.dart';
 import '../domain/repositories/dashboard_repository.dart';
 import 'dashboard_state.dart';
@@ -39,6 +43,19 @@ class DashboardNotifier extends Notifier<DashboardState> {
       state = state.copyWith(syncInfo: _mapSync(next));
     });
     return const DashboardState(isLoading: true);
+  }
+
+  /// Whose check-in rules and zones were already fetched.
+  String? _preparedFor;
+
+  /// Fetches what a check-in without a connection needs, so that it also works
+  /// for somebody who has not opened Attendance yet. The answers are kept by
+  /// the network layer.
+  Future<void> _prepareOfflineCheckIn(String userId) async {
+    if (_preparedFor == userId) return;
+    final policy = await sl<AttendanceRepository>().getPolicy();
+    final zones = await sl<GeofenceRepository>().getGeofences();
+    if (policy.isRight() && zones.isRight()) _preparedFor = userId;
   }
 
   // ── Load ───────────────────────────────────────────────────────────────────
@@ -79,6 +96,9 @@ class DashboardNotifier extends Notifier<DashboardState> {
           unreadNotifications: summary.unreadNotifications,
           errorMessage: null,
         );
+        if (attendanceEnabled) {
+          unawaited(_prepareOfflineCheckIn(summary.user.userId));
+        }
       },
     );
 
