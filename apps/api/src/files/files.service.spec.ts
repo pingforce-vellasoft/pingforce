@@ -81,6 +81,14 @@ describe('FilesService.upload', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
+  it('rejects a program renamed to an allowed type', async () => {
+    const { service, storage } = makeService();
+    await expect(
+      service.upload('t1', pngUpload(Buffer.from('MZ\x90\0'))),
+    ).rejects.toThrow(/program/);
+    expect(storage.put).not.toHaveBeenCalled();
+  });
+
   it('rejects empty files', async () => {
     const { service } = makeService();
     await expect(

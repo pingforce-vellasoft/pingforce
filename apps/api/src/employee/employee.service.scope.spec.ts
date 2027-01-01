@@ -171,4 +171,16 @@ describe('EmployeeService guards', () => {
       {},
     );
   });
+
+  it('refuses a manager from another tenant', async () => {
+    const { service, repository, prisma } = makeService({ kind: 'ALL' });
+    await expect(
+      service.update('t1', 'e-in', { reportingManagerId: 'e-other' }, 'u1'),
+    ).rejects.toThrow('Invalid reportingManagerId for this tenant');
+    expect(prisma.employee.findFirst.mock.calls[0][0].where).toMatchObject({
+      id: 'e-other',
+      tenantId: 't1',
+    });
+    expect(repository.update).not.toHaveBeenCalled();
+  });
 });
