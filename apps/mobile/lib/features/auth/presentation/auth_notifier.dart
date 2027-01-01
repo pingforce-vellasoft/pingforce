@@ -176,8 +176,12 @@ class LoginNotifier extends Notifier<LoginState> {
         );
       },
       (user) async {
-        // Before any screen shows attendance or pending work.
-        await ref.read(syncProvider.notifier).onSignedIn();
+        // Before any screen shows attendance or pending work, but slow storage
+        // must not hold up the sign-in.
+        await ref
+            .read(syncProvider.notifier)
+            .onSignedIn()
+            .timeout(const Duration(seconds: 3), onTimeout: () {});
         AuthSession.instance.signIn(
           roleCode: user.role,
           mustChangePassword: user.mustChangePassword,
