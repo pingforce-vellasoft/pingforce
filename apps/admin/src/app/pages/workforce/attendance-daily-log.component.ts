@@ -17,6 +17,7 @@ import {
   DailyAttendanceSummary,
 } from '../../core/models/daily-attendance.model';
 import { ManualCheckoutDialogComponent } from './dialogs/manual-checkout-dialog.component';
+import { toLocalInput } from '../../core/local-date-time';
 import { AttendanceAdjustDialogComponent } from './dialogs/attendance-adjust-dialog.component';
 import { AttendanceStatusDialogComponent } from './dialogs/attendance-status-dialog.component';
 import { AuthService } from '../../core/auth/auth.service';
@@ -544,8 +545,8 @@ export class AttendanceDailyLogComponent implements OnInit {
     // Default to the last 30 days.
     const today = new Date();
     const start = new Date(today.getTime() - 29 * 86400000);
-    this.to = today.toISOString().slice(0, 10);
-    this.from = start.toISOString().slice(0, 10);
+    this.to = toLocalInput(today).slice(0, 10);
+    this.from = toLocalInput(start).slice(0, 10);
 
     this.searchSubject
       .pipe(debounceTime(350), distinctUntilChanged())

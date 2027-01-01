@@ -7,6 +7,7 @@ import {
 } from '@angular/material/dialog';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { toLocalInput } from '../../../core/local-date-time';
 
 @Component({
   selector: 'app-manual-checkout-dialog',
@@ -285,7 +286,7 @@ import { MatIconModule } from '@angular/material/icon';
   ],
 })
 export class ManualCheckoutDialogComponent {
-  currentDate = new Date().toISOString().slice(0, 16);
+  currentDate = toLocalInput(new Date());
   checkoutTime = this.currentDate;
   reason = '';
 

@@ -7,6 +7,7 @@ import {
 } from '@angular/material/dialog';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { toLocalInput } from '../../../core/local-date-time';
 
 export interface AdjustDialogData {
   sessionId: string;
@@ -301,7 +302,7 @@ export interface AdjustDialogData {
   ],
 })
 export class AttendanceAdjustDialogComponent {
-  now = new Date().toISOString().slice(0, 16);
+  readonly now = toLocalInput(new Date());
   punchIn = '';
   punchOut = '';
   reason = '';
@@ -311,16 +312,14 @@ export class AttendanceAdjustDialogComponent {
     public dialogRef: MatDialogRef<AttendanceAdjustDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: AdjustDialogData,
   ) {
-    this.punchIn = this.toLocalInput(data.punchIn);
-    this.punchOut = this.toLocalInput(data.punchOut);
+    this.punchIn = toLocalInput(data.punchIn);
+    this.punchOut = toLocalInput(data.punchOut);
   }
 
-  /** ISO (UTC) → the local value a datetime-local input expects. */
-  private toLocalInput(iso: string | null): string {
-    if (!iso) return '';
-    const d = new Date(iso);
-    const offset = d.getTimezoneOffset() * 60000;
-    return new Date(d.getTime() - offset).toISOString().slice(0, 16);
+  private changed(value: string, before: string | null): string | undefined {
+    return value && value !== toLocalInput(before)
+      ? new Date(value).toISOString()
+      : undefined;
   }
 
   onSubmit() {
@@ -333,12 +332,18 @@ export class AttendanceAdjustDialogComponent {
       }
     }
 
+    // The fields hold whole minutes: a time left alone must keep its seconds.
+    const punchIn = this.changed(this.punchIn, this.data.punchIn);
+    const punchOut = this.changed(this.punchOut, this.data.punchOut);
+    if (!punchIn && !punchOut) {
+      this.validationError = 'Change the check-in or the check-out first.';
+      return;
+    }
+
     this.dialogRef.close({
       sessionId: this.data.sessionId,
-      punchIn: this.punchIn ? new Date(this.punchIn).toISOString() : undefined,
-      punchOut: this.punchOut
-        ? new Date(this.punchOut).toISOString()
-        : undefined,
+      punchIn,
+      punchOut,
       reason: this.reason,
     });
   }

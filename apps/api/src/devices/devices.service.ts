@@ -501,7 +501,8 @@ export class DevicesService {
     return {
       rows: rows.map((r) => ({
         ...r,
-        priorRequestCount: counts.get(r.employeeId) ?? 0,
+        // The count includes this request itself.
+        priorRequestCount: Math.max((counts.get(r.employeeId) ?? 0) - 1, 0),
       })),
       total,
     };
