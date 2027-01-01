@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/geofence.dart';
@@ -11,17 +14,59 @@ import '../models/geofence_model.dart';
 class GeofenceRepositoryImpl implements GeofenceRepository {
   final GeofenceRemoteDataSource remoteDataSource;
 
-  GeofenceRepositoryImpl({required this.remoteDataSource});
+  final FlutterSecureStorage storage;
+
+  GeofenceRepositoryImpl({
+    required this.remoteDataSource,
+    required this.storage,
+  });
+
+  /// Zones last loaded for the signed-in user. Deleted wherever the session
+  /// ends, so the next person on this phone never gets them.
+  static const cacheKey = 'my_geofences';
 
   @override
   Future<Either<Failure, List<Geofence>>> getGeofences() async {
     try {
       final list = await remoteDataSource.getGeofences();
+      await _remember(list);
       return Right(list);
     } on DioException catch (e) {
+      // No answer at all means no connection: use the zones we last saw, so
+      // attendance still works offline. A refusal from the server does not.
+      if (e.response == null) {
+        final saved = await _saved();
+        if (saved != null) return Right(saved);
+      }
       return Left(ServerFailure(_message(e, 'Failed to load geofences')));
     } catch (_) {
       return const Left(ServerFailure('Failed to load geofences'));
+    }
+  }
+
+  Future<void> _remember(List<GeofenceModel> zones) async {
+    try {
+      await storage.write(
+        key: cacheKey,
+        value: jsonEncode([
+          for (final zone in zones) {'id': zone.id, ...zone.toCreateJson()},
+        ]),
+      );
+    } catch (_) {
+      // Only offline use suffers; the zones just loaded are still good.
+    }
+  }
+
+  Future<List<Geofence>?> _saved() async {
+    try {
+      final raw = await storage.read(key: cacheKey);
+      if (raw == null) return null;
+      return (jsonDecode(raw) as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .map(GeofenceModel.fromJson)
+          .toList(growable: false);
+    } catch (_) {
+      return null;
     }
   }
 

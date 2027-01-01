@@ -33,7 +33,9 @@ class LocationPing {
         'clientRef': clientRef,
         'latitude': latitude,
         'longitude': longitude,
-        'capturedAt': capturedAt.toIso8601String(),
+        // UTC: a time without a zone is read by the server as UTC, so local
+        // time east of it looks future-dated and is dropped.
+        'capturedAt': capturedAt.toUtc().toIso8601String(),
         if (accuracy != null) 'accuracy': accuracy,
         if (speed != null) 'speed': speed,
         if (batteryLevel != null) 'batteryLevel': batteryLevel,

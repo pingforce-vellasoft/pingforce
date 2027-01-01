@@ -43,10 +43,10 @@ void main() {
       }
     });
 
-    test('field employee gets visits but not faults/leads/team/reports', () {
+    test('field employee gets visits and own faults, not leads/team/reports', () {
       final perms = NavDestinations.permissionsFor(AppUserRole.fieldEmployee);
       expect(perms, contains('visits.view'));
-      expect(perms, isNot(contains('faults.view')));
+      expect(perms, contains('faults.view'));
       expect(perms, isNot(contains('leads.view')));
       expect(perms, isNot(contains('team.view')));
       expect(perms, isNot(contains('reports.view')));

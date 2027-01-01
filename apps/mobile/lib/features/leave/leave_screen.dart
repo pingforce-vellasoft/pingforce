@@ -387,7 +387,9 @@ class _LeaveApplyTabState extends ConsumerState<_LeaveApplyTab> {
             ),
           ),
 
-          // ── Submit error ─────────────────────────────────────────────
+          const SizedBox(height: AppSpacing.space4),
+
+          // ── Duration ─────────────────────────────────────────────────
           DropdownButtonFormField<String>(
             initialValue: _duration,
             decoration: const InputDecoration(labelText: 'Duration'),
@@ -505,7 +507,7 @@ class _SuccessView extends StatelessWidget {
             Text('Leave Applied!', style: AppTypography.titleLarge),
             const SizedBox(height: AppSpacing.space2),
             Text(
-              'Your ${days > 0 ? '$days-day ' : ''}$typeName leave request has been submitted for approval.',
+              'Your ${days > 0 ? '$days-day ' : ''}$typeName request has been submitted for approval.',
               textAlign: TextAlign.center,
               style: AppTypography.bodyMedium.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,

@@ -1,0 +1,144 @@
+import 'package:dartz/dartz.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:mobile/core/auth/auth_session.dart';
+import 'package:mobile/core/error/failures.dart';
+import 'package:mobile/core/network/connectivity_provider.dart';
+import 'package:mobile/features/attendance/domain/entities/attendance_policy.dart';
+import 'package:mobile/features/attendance/domain/repositories/attendance_repository.dart';
+import 'package:mobile/features/attendance/domain/usecases/get_today_query.dart';
+import 'package:mobile/features/attendance/presentation/check_in/check_in_notifier.dart';
+import 'package:mobile/features/attendance/presentation/check_in/check_in_state.dart';
+import 'package:mobile/features/geofences/domain/entities/geofence.dart';
+import 'package:mobile/features/geofences/domain/repositories/geofence_repository.dart';
+import 'package:mobile/injection_container.dart';
+
+class _Gps extends GeolocatorPlatform {
+  double latitude = 13.61;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.whileInUse;
+
+  @override
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async => Position(
+    latitude: latitude,
+    longitude: 79.41,
+    timestamp: DateTime.now(),
+    accuracy: 5,
+    altitude: 0,
+    altitudeAccuracy: 0,
+    heading: 0,
+    headingAccuracy: 0,
+    speed: 0,
+    speedAccuracy: 0,
+  );
+}
+
+class _Attendance implements AttendanceRepository {
+  ActiveSessionInfo? open;
+
+  @override
+  Future<Either<Failure, AttendancePolicy>> getPolicy() async => const Right(
+    AttendancePolicy(
+      gpsRequired: true,
+      geofenceEnabled: true,
+      geofencePolicy: 'BLOCK',
+      biometricRequired: false,
+      allowLowAccuracy: false,
+      accuracyThresholdMeters: 50,
+      allowOfflineCheckIn: true,
+      checkInMethods: ['GPS'],
+      mockLocationPolicy: 'BLOCK',
+    ),
+  );
+
+  @override
+  Future<Either<Failure, void>> prepareDeviceSigning() async =>
+      const Right(null);
+
+  @override
+  Future<Either<Failure, AttendanceToday>> getToday() async =>
+      Right(AttendanceToday(date: DateTime(2027), activeSession: open));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Fences implements GeofenceRepository {
+  @override
+  Future<Either<Failure, List<Geofence>>> getGeofences() async => const Right([
+    Geofence(
+      id: 'g1',
+      name: 'Site',
+      latitude: 13.61,
+      longitude: 79.41,
+      radiusMeters: 150,
+    ),
+  ]);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late _Gps gps;
+  late _Attendance attendance;
+  late ProviderContainer container;
+
+  setUp(() async {
+    await sl.reset();
+    gps = _Gps();
+    GeolocatorPlatform.instance = gps;
+    attendance = _Attendance();
+    sl.registerSingleton<AttendanceRepository>(attendance);
+    sl.registerSingleton<GetTodayQuery>(GetTodayQuery(attendance));
+    sl.registerSingleton<GeofenceRepository>(_Fences());
+    // An office role, so that no background tracking starts.
+    AuthSession.instance.roleCode = 'ADMIN_MANAGER';
+    container = ProviderContainer(
+      overrides: [isOnlineProvider.overrideWithValue(true)],
+    );
+  });
+  tearDown(() async {
+    container.dispose();
+    await sl.reset();
+  });
+
+  test('walking into the zone is noticed on the next check', () async {
+    final notifier = container.read(checkInNotifierProvider.notifier);
+    gps.latitude = 17.38;
+    await notifier.initialise();
+    expect(
+      container.read(checkInNotifierProvider).status,
+      CheckInScreenStatus.outsideGeofence,
+    );
+
+    gps.latitude = 13.61;
+    await notifier.recheckLocation();
+    expect(
+      container.read(checkInNotifierProvider).status,
+      CheckInScreenStatus.readyToCheckIn,
+    );
+  });
+
+  test('an open session still offers check-out after a restart', () async {
+    attendance.open = ActiveSessionInfo(
+      id: 's1',
+      punchIn: DateTime(2027),
+      sessionStatus: 'CHECKED_IN',
+      checkInLatitude: 13.61,
+      checkInLongitude: 79.41,
+    );
+    final notifier = container.read(checkInNotifierProvider.notifier);
+    await notifier.initialise();
+    await notifier.recheckLocation();
+    final state = container.read(checkInNotifierProvider);
+    expect(state.status, CheckInScreenStatus.alreadyCheckedIn);
+    expect(state.activeSession?.checkInGeofenceId, 'g1');
+  });
+}

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/sync/sync_rejection.dart';
 import '../presentation/visit_state.dart';
 
 /// Remote datasource for the visits module (3.2 API.md).
@@ -85,7 +86,11 @@ class VisitsRemoteDataSourceImpl implements VisitsRemoteDataSource {
 
   @override
   Future<void> syncActions(List<Map<String, dynamic>> actions) async {
-    await dio.post('/api/v1/visits/sync', data: {'actions': actions});
+    final response = await dio.post<dynamic>(
+      '/api/v1/visits/sync',
+      data: {'actions': actions},
+    );
+    SyncRejection.check(response.data);
   }
 
   @override

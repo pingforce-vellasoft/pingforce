@@ -76,6 +76,15 @@ export class DevicesService {
       actor.tenantId,
       employee.id,
     );
+    // The same phone with the same key: a repeat after a lost answer or an app
+    // restart, not a move to another phone.
+    if (
+      existing &&
+      existing.deviceId === dto.deviceId &&
+      existing.publicKey === dto.publicKey
+    ) {
+      return existing;
+    }
     if (existing) {
       throw new ConflictException({
         errorCode: DeviceErrors.ALREADY_BOUND,

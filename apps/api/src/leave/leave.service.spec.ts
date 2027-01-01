@@ -149,6 +149,17 @@ describe('Leave lifecycle', () => {
       expect(repo.openYear).not.toHaveBeenCalled();
     });
 
+    it('opens the current year on the own balance page too', async () => {
+      const { service, repo } = setup();
+      await service.getMyBalances('t1', 'u1', 2025);
+      expect(repo.openYear).not.toHaveBeenCalled();
+      await service.getMyBalances('t1', 'u1', 2026);
+      expect(repo.openYear).toHaveBeenCalledWith(2026, {
+        tenantId: 't1',
+        employeeId: 'e1',
+      });
+    });
+
     it('opens only the current year when balances are read', async () => {
       const { service, repo } = setup();
       await service.getLeaveBalances('t1', 'u1', 'e1', 2025);

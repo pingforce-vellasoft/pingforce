@@ -89,6 +89,10 @@ class CheckInNotifier extends Notifier<CheckInState> {
     // already checked in, and let them open a second session.
     await refreshToday();
 
+    // Already on duty: the location check ends in "ready to check in" and would
+    // take the Check Out button away. Check-out reads its own location.
+    if (state.status == CheckInScreenStatus.alreadyCheckedIn) return;
+
     await _acquireGps();
   }
 
@@ -172,6 +176,23 @@ class CheckInNotifier extends Notifier<CheckInState> {
       }
     }
     return null;
+  }
+
+  /// Looks at the location again, e.g. after the employee walked into the zone.
+  /// Leaves a punch in progress and an open session alone.
+  Future<void> recheckLocation() async {
+    const waiting = {
+      CheckInScreenStatus.readyToCheckIn,
+      CheckInScreenStatus.outsideGeofence,
+      CheckInScreenStatus.geofenceNotConfigured,
+      CheckInScreenStatus.gpsPoor,
+      CheckInScreenStatus.gpsPermissionRequired,
+      CheckInScreenStatus.mockLocationDetected,
+      CheckInScreenStatus.error,
+    };
+    if (!waiting.contains(state.status)) return;
+    state = state.copyWith(isMockLocationDetected: false, errorMessage: null);
+    await _acquireGps();
   }
 
   Future<void> _acquireGps() async {
@@ -750,7 +771,14 @@ class CheckInNotifier extends Notifier<CheckInState> {
         return;
       }
       await _enqueueOfflinePunch(location, biometricVerified);
-      state = state.copyWith(isCheckingOut: false, activeSession: null);
+      // The queue helper announces a check-in; this was a check-out.
+      state = state.copyWith(
+        isCheckingOut: false,
+        activeSession: null,
+        showSuccessOverlay: false,
+        status: CheckInScreenStatus.readyToCheckIn,
+        buttonMode: CheckInButtonMode.enabledNormal,
+      );
       unawaited(ref.read(trackingProvider.notifier).stop());
       return;
     }
@@ -779,6 +807,13 @@ class CheckInNotifier extends Notifier<CheckInState> {
         unawaited(ref.read(trackingProvider.notifier).stop());
       },
     );
+
+    // Show the finished session, and where the employee is now: the next
+    // check-in starts from this page.
+    if (result.isRight()) {
+      await refreshToday();
+      await recheckLocation();
+    }
   }
 
   /// Re-evaluates the tenant geofences and returns whether [location] is inside

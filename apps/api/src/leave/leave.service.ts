@@ -181,11 +181,10 @@ export class LeaveService {
     year: number,
   ): ReturnType<LeaveTransactionRepository['balances']> {
     const repo = this.repository.read();
-    return repo.balances(
-      tenantId,
-      await this.employee(repo, tenantId, userId),
-      year,
-    );
+    const employeeId = await this.employee(repo, tenantId, userId);
+    if (year === new Date().getUTCFullYear())
+      await repo.openYear(year, { tenantId, employeeId });
+    return repo.balances(tenantId, employeeId, year);
   }
 
   async getLeaveBalances(

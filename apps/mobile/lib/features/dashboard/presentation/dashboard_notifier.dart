@@ -44,7 +44,8 @@ class DashboardNotifier extends Notifier<DashboardState> {
   // ── Load ───────────────────────────────────────────────────────────────────
 
   Future<void> load() async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    // Placeholders only for the first load: a reload keeps what is shown.
+    state = state.copyWith(isLoading: state.user == null, errorMessage: null);
 
     // Cached user carries role + attendance-enabled flags the dashboard summary
     // does not, used to gate admin-only quick actions (e.g. Geofences).
@@ -362,15 +363,21 @@ class DashboardNotifier extends Notifier<DashboardState> {
     context.push('/team');
   }
 
-  void onKpiCardTap(BuildContext context, KpiCard card) {
+  Future<void> onKpiCardTap(BuildContext context, KpiCard card) async {
     final route = card.route;
     if (route != null && route.isNotEmpty) {
-      context.push(route);
+      await context.push(route);
+      await refresh();
     }
   }
 
-  void onQuickActionTap(BuildContext context, QuickAction action) {
-    context.push(action.route);
+  /// The counters reload on the way back: a fault reported there counts here.
+  Future<void> onQuickActionTap(
+    BuildContext context,
+    QuickAction action,
+  ) async {
+    await context.push(action.route);
+    await refresh();
   }
 
   void onActivityItemTap(BuildContext context, ActivityFeedItem item) {

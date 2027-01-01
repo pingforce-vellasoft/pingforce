@@ -589,6 +589,9 @@ class NavDestinations {
       AppUserRole.fieldEmployee => {
           ..._fieldRoleGeoPermissions,
           'visits.view',
+          // Their own faults: the API grants field staff FAULTS:READ_OWN,
+          // CREATE and UPDATE, and Home links to both.
+          'faults.view',
           'network.view',
         },
       AppUserRole.fieldTechnician => {

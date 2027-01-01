@@ -315,7 +315,7 @@ class _DeviceAdminScreenState extends ConsumerState<DeviceAdminScreen>
         ],
       ),
     );
-    controller.dispose();
+    // Not disposed here: the closing dialog still draws its text field.
 
     if (reason == null || reason.isEmpty || !context.mounted) return;
 
@@ -374,7 +374,7 @@ class _DeviceAdminScreenState extends ConsumerState<DeviceAdminScreen>
         ],
       ),
     );
-    controller.dispose();
+    // Not disposed here: the closing dialog still draws its text field.
 
     if (reason == null || !context.mounted) return;
 

@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
+import '../../../core/sync/sync_rejection.dart';
 import '../presentation/create_attempt_state.dart';
 import '../presentation/fault_state.dart';
 
@@ -41,6 +44,10 @@ abstract class FaultsRemoteDataSource {
     String filePath, {
     bool isCustomerVisible = false,
   });
+
+  /// The bytes behind one of [FaultDetail.attachmentUrls]. Downloads need the
+  /// login, so an image widget cannot load the address by itself.
+  Future<Uint8List> downloadAttachment(String url);
 }
 
 class FaultsRemoteDataSourceImpl implements FaultsRemoteDataSource {
@@ -73,6 +80,7 @@ class FaultsRemoteDataSourceImpl implements FaultsRemoteDataSource {
 
   @override
   Future<FaultDetail> fetchFaultDetail(String id) async {
+    final attachments = _fetchAttachmentUrls(id);
     final response = await dio.get<Map<String, dynamic>>('/api/v1/faults/$id');
     final json = response.data ?? const <String, dynamic>{};
 
@@ -83,7 +91,34 @@ class FaultsRemoteDataSourceImpl implements FaultsRemoteDataSource {
       customerPhone: json['customer']?['phone'] as String?,
       customerEmail: json['customer']?['email'] as String?,
       siteAddress: json['customer']?['address'] as String?,
+      attachmentUrls: await attachments,
     );
+  }
+
+  /// Empty when the list cannot be read: the fault itself still opens.
+  Future<List<String>> _fetchAttachmentUrls(String id) async {
+    try {
+      final response = await dio.get<List<dynamic>>(
+        '/api/v1/files',
+        queryParameters: {'entityType': 'FAULT', 'entityId': id},
+      );
+      return (response.data ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((file) => file['fileUrl'])
+          .whereType<String>()
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<Uint8List> downloadAttachment(String url) async {
+    final response = await dio.get<List<int>>(
+      url,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const []);
   }
 
   @override
@@ -124,7 +159,11 @@ class FaultsRemoteDataSourceImpl implements FaultsRemoteDataSource {
 
   @override
   Future<void> syncActions(List<Map<String, dynamic>> actions) async {
-    await dio.post<dynamic>('/api/v1/faults/sync', data: {'actions': actions});
+    final response = await dio.post<dynamic>(
+      '/api/v1/faults/sync',
+      data: {'actions': actions},
+    );
+    SyncRejection.check(response.data);
   }
 
   @override

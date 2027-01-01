@@ -89,7 +89,7 @@ class VisitActionButton extends ConsumerWidget {
         ],
       ),
     );
-    controller.dispose();
+    // Not disposed here: the closing dialog still draws its text field.
 
     if (outcome != null) {
       await ref

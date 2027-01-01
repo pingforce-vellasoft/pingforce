@@ -105,6 +105,23 @@ class AuthSession {
     this.deviceBound = deviceBound;
   }
 
+  /// Records that this phone is now registered, in the saved user as well:
+  /// [hydrate] reads that on the next start, and without it the app would ask
+  /// to register again. Registration itself has succeeded by now, so a storage
+  /// failure must not undo it.
+  Future<void> markDeviceBound(FlutterSecureStorage storage) async {
+    deviceBound = true;
+    try {
+      final userCache = await storage.read(key: 'user_cache');
+      if (userCache == null) return;
+      final data = jsonDecode(userCache) as Map<String, dynamic>;
+      data['deviceBound'] = true;
+      await storage.write(key: 'user_cache', value: jsonEncode(data));
+    } catch (_) {
+      // The server accepts a repeat from this phone.
+    }
+  }
+
   /// Marks the permissions flow shown for this device and persists it so the
   /// router does not re-show it on the next launch. Survives sign-out (it is a
   /// device fact, not an account one).
@@ -140,6 +157,7 @@ class AuthSession {
     // on a device someone else may now be holding.
     await storage.delete(key: 'refresh_token');
     await storage.delete(key: 'user_cache');
+    await storage.delete(key: 'my_geofences');
     // The offline connection map holds tenant topology and customer names;
     // the next person to sign in on this device must not see it.
     try {

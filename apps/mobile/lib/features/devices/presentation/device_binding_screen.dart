@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_session.dart';
@@ -61,8 +62,8 @@ class _DeviceBindingScreenState extends ConsumerState<DeviceBindingScreen> {
         fingerprint,
         await sl<DeviceSigningKey>().publicKey(),
       );
+      await AuthSession.instance.markDeviceBound(sl<FlutterSecureStorage>());
       if (!mounted) return;
-      AuthSession.instance.deviceBound = true;
       context.go('/home');
     } catch (e) {
       if (!mounted) return;

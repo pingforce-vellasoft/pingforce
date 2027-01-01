@@ -82,10 +82,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             // ── Sliver App Bar (collapses on scroll) ──────────────────────
             _buildSliverAppBar(context, state),
 
-            // ── Offline Banner ────────────────────────────────────────────
-            if (!state.isOnline)
-              SliverToBoxAdapter(child: _buildOfflineBanner(context)),
-
             // ── Sync status bar ───────────────────────────────────────────
             if (state.syncInfo.pendingCount > 0 ||
                 state.syncInfo.status == SyncStatus.syncing)
@@ -188,30 +184,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         ),
         const SizedBox(width: AppSpacing.space1),
       ],
-    );
-  }
-
-  // ── Offline banner ─────────────────────────────────────────────────────────
-
-  Widget _buildOfflineBanner(BuildContext context) {
-    return Container(
-      height: 40,
-      color: PingForceColors.offlineBannerBg,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
-      child: Row(
-        children: [
-          const Icon(Icons.cloud_off_rounded,
-              size: AppIconSize.sm, color: PingForceColors.offlineBannerFg),
-          AppSpacing.iconGapBox,
-          Expanded(
-            child: Text(
-              'Offline · Showing cached data',
-              style: AppTypography.labelMedium
-                  .copyWith(color: PingForceColors.offlineBannerFg),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

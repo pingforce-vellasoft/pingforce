@@ -137,6 +137,7 @@ class TokenInterceptor extends QueuedInterceptor {
     await secureStorage.delete(key: _refreshKey);
     await secureStorage.delete(key: realmKey);
     await secureStorage.delete(key: 'user_cache');
+    await secureStorage.delete(key: 'my_geofences');
 
     // Queued offline work belongs to the session being torn down; it uploads
     // under whatever token is current at drain time, so leaving it would

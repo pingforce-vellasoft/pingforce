@@ -200,7 +200,7 @@ class _ComplaintDetailScreenState
         ],
       ),
     );
-    controller.dispose();
+    // Not disposed here: the closing dialog still draws its text field.
 
     if (notes == null || notes.isEmpty) return;
 
@@ -259,7 +259,7 @@ class _ComplaintDetailScreenState
     );
 
     final comment = controller.text.trim();
-    controller.dispose();
+    // Not disposed here: the closing dialog still draws its text field.
 
     if (confirmed != true) return;
 

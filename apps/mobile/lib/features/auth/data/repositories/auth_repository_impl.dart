@@ -139,6 +139,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await secureStorage.delete(key: 'jwt_token');
       await secureStorage.delete(key: 'refresh_token');
       await secureStorage.delete(key: 'user_cache');
+      await secureStorage.delete(key: 'my_geofences');
       return const Right(null);
     } catch (e) {
       return const Left(CacheFailure('Failed to logout cleanly'));
@@ -229,6 +230,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await secureStorage.delete(key: 'jwt_token');
       await secureStorage.delete(key: 'refresh_token');
       await secureStorage.delete(key: 'user_cache');
+      await secureStorage.delete(key: 'my_geofences');
       return const Right(null);
     } catch (e) {
       return Left(
