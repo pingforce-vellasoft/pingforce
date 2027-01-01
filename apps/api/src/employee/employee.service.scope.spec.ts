@@ -128,3 +128,47 @@ describe('EmployeeService single-record data scope', () => {
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
   });
 });
+
+describe('EmployeeService guards', () => {
+  const own = { id: 'e-in', userId: 'u1' };
+
+  it('refuses to deactivate or delete the own account', async () => {
+    const { service, repository, prisma } = makeService({ kind: 'ALL' });
+    prisma.employee.findFirst.mockResolvedValue(own);
+    await expect(
+      service.update('t1', 'e-in', { employmentStatus: 'INACTIVE' }, 'u1'),
+    ).rejects.toThrow('You cannot deactivate your own account');
+    await expect(service.remove('t1', 'e-in', 'u1')).rejects.toThrow(
+      'You cannot delete your own account',
+    );
+    expect(prisma.employee.findFirst).toHaveBeenCalledWith({
+      where: { id: 'e-in', tenantId: 't1' },
+      select: { userId: true },
+    });
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(repository.delete).not.toHaveBeenCalled();
+  });
+
+  it('empties the joining date on null and keeps it when left out', async () => {
+    const { service, repository } = makeService({ kind: 'ALL' });
+    await service.update('t1', 'e-in', { joiningDate: null as never }, 'u1');
+    await service.update('t1', 'e-in', { firstName: 'X' }, 'u1');
+    expect(repository.update.mock.calls[0][2].joiningDate).toBeNull();
+    expect(repository.update.mock.calls[1][2].joiningDate).toBeUndefined();
+  });
+
+  it('names a taken employee code, deleted employees included', async () => {
+    const { service, prisma } = makeService({ kind: 'ALL' });
+    prisma.employee.findFirst.mockResolvedValue(own);
+    await expect(
+      service.create('t1', {
+        employeeCode: 'E-1',
+        firstName: 'A',
+        lastName: 'B',
+      }),
+    ).rejects.toThrow('Employee code E-1 is already used');
+    expect(prisma.employee.findFirst.mock.calls[0][0].where.deletedAt).toEqual(
+      {},
+    );
+  });
+});

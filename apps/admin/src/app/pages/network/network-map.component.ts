@@ -789,8 +789,7 @@ export class NetworkMapComponent implements AfterViewInit, OnDestroy {
   }
 
   private loadAll(): void {
-    // The API returns at most 100 employees per page; enough for the picker.
-    this.employeeService.findAll(100).subscribe({
+    this.employeeService.findActive().subscribe({
       next: (employees) =>
         this.assignableUsers.set(
           employees

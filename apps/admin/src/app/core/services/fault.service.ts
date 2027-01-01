@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
+import { Employee, EmployeeService } from './employee.service';
 
 /** Fault lifecycle — mirrors apps/api/src/faults/domain/fault-state.ts. */
 export type FaultStatus =
@@ -131,14 +132,6 @@ export interface SlaPolicy {
   escalateToId?: string | null;
 }
 
-interface EmployeeRow {
-  id: string;
-  userId?: string | null;
-  firstName?: string;
-  lastName?: string;
-  employeeCode?: string;
-}
-
 /** An employee with a login account, addressable by `Fault.assignedToId`. */
 export interface AssignableUser {
   userId: string;
@@ -164,6 +157,7 @@ export interface FaultAttachment {
 @Injectable({ providedIn: 'root' })
 export class FaultService {
   private readonly http = inject(HttpClient);
+  private readonly employees = inject(EmployeeService);
   private readonly base = '/api/v1/faults';
 
   list(filter: FaultListFilter = {}): Observable<PaginatedFaults> {
@@ -293,10 +287,10 @@ export class FaultService {
    * filtered out here rather than producing a dangling assignment.
    */
   assignableUsers(): Observable<AssignableUser[]> {
-    return this.http.get<EmployeeRow[]>('/api/v1/employees?take=100').pipe(
+    return this.employees.findActive().pipe(
       map((rows) =>
         rows
-          .filter((row): row is EmployeeRow & { userId: string } =>
+          .filter((row): row is Employee & { userId: string } =>
             Boolean(row.userId),
           )
           .map((row) => ({

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { EmployeeService } from './employee.service';
 
 export interface VisitEmployee {
   id: string;
@@ -52,14 +53,23 @@ export interface CreateVisitPayload {
   plannedEndAt?: string;
 }
 
+/** The most visits the API returns in one page. */
+export const VISIT_PAGE_SIZE = 100;
+
 /** Visit management API client (3.2 ADMIN_PORTAL.md). */
 @Injectable({ providedIn: 'root' })
 export class VisitsService {
   private http = inject(HttpClient);
+  private employees = inject(EmployeeService);
   private readonly api = '/api/v1/visits';
 
-  getVisits(filters: VisitListFilters = {}, take = 50): Observable<Visit[]> {
+  getVisits(
+    filters: VisitListFilters = {},
+    take = VISIT_PAGE_SIZE,
+    cursor?: string,
+  ): Observable<Visit[]> {
     let params = new HttpParams().set('take', take);
+    if (cursor) params = params.set('cursor', cursor);
     for (const [key, value] of Object.entries(filters)) {
       if (value) params = params.set(key, value);
     }
@@ -98,6 +108,6 @@ export class VisitsService {
   }
 
   getEmployees(): Observable<VisitEmployee[]> {
-    return this.http.get<VisitEmployee[]>('/api/v1/employees');
+    return this.employees.findActive();
   }
 }

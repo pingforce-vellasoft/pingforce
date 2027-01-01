@@ -50,6 +50,7 @@ export class EmployeeService {
     // No role requested → plain employee record (no login account).
     if (!roleId) {
       await this.assertEmailFree(tenantId, employeeData.primaryEmail);
+      await this.assertCodeFree(tenantId, employeeData.employeeCode);
       return await this.employeeRepository.create(tenantId, basePayload);
     }
 
@@ -96,6 +97,7 @@ export class EmployeeService {
       );
     }
     await this.assertEmailFree(tenantId, employeeData.primaryEmail);
+    await this.assertCodeFree(tenantId, employeeData.employeeCode);
 
     // Keep system-role permissions in sync (mirrors auth registration path).
     if (role.isSystem && role.code) {
@@ -287,11 +289,18 @@ export class EmployeeService {
     const { roleId: _roleId, ...updatable } = updateEmployeeDto;
     const payload = {
       ...updatable,
+      // null empties the date, a missing one keeps it.
       joiningDate: updatable.joiningDate
         ? new Date(updatable.joiningDate)
-        : undefined,
+        : updatable.joiningDate,
     };
 
+    if (
+      updatable.employmentStatus !== undefined &&
+      updatable.employmentStatus !== 'ACTIVE'
+    ) {
+      await this.assertNotSelf(tenantId, id, requesterUserId, 'deactivate');
+    }
     if (updatable.primaryEmail) {
       await this.assertEmailFree(tenantId, updatable.primaryEmail, id);
     }
@@ -309,9 +318,47 @@ export class EmployeeService {
 
   async remove(tenantId: string, id: string, requesterUserId: string) {
     await this.assertInScope(tenantId, requesterUserId, id, 'DELETE');
+    await this.assertNotSelf(tenantId, id, requesterUserId, 'delete');
     // Read the login before the soft delete hides the employee row.
     await this.syncLogin(tenantId, id, 'INACTIVE');
     return await this.employeeRepository.delete(tenantId, id);
+  }
+
+  /** An admin who removes their own access cannot give it back. */
+  private async assertNotSelf(
+    tenantId: string,
+    employeeId: string,
+    requesterUserId: string,
+    action: 'deactivate' | 'delete',
+  ): Promise<void> {
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: employeeId, tenantId },
+      select: { userId: true },
+    });
+    if (employee?.userId === requesterUserId) {
+      throw new BadRequestException(`You cannot ${action} your own account`);
+    }
+  }
+
+  /** Codes of deleted employees stay taken: their records keep them. */
+  private async assertCodeFree(
+    tenantId: string,
+    employeeCode: string,
+  ): Promise<void> {
+    const taken = await this.prisma.employee.findFirst({
+      where: {
+        tenantId,
+        employeeCode,
+        // An explicit filter, so that deleted rows are not left out.
+        deletedAt: {},
+      },
+      select: { id: true },
+    });
+    if (taken) {
+      throw new ConflictException(
+        `Employee code ${employeeCode} is already used in this workspace, maybe by a deleted employee`,
+      );
+    }
   }
 
   /**

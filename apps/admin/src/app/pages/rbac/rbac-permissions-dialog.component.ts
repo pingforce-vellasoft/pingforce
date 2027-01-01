@@ -19,6 +19,7 @@ import {
   Role,
   Permission,
 } from '../../core/services/rbac.service';
+import { hasReach, reachOptions } from './permission-reach';
 import { FormsModule } from '@angular/forms';
 import { MatListModule } from '@angular/material/list';
 
@@ -99,8 +100,43 @@ export interface PermissionsDialogData {
                         <p class="perm-desc">{{ perm.description }}</p>
                       </div>
                       <div class="perm-action">
+                        @if (
+                          isPermissionSelected(perm.id) && hasReach(perm.action)
+                        ) {
+                          <select
+                            class="reach"
+                            [value]="reach.get(perm.id)"
+                            [disabled]="data.role.isSystem"
+                            [attr.aria-label]="
+                              'Whose records: ' +
+                              perm.module +
+                              ' ' +
+                              perm.action
+                            "
+                            (click)="$event.stopPropagation()"
+                            (change)="setReach(perm.id, $event)"
+                          >
+                            @for (
+                              option of reachOptions(reach.get(perm.id));
+                              track option.value
+                            ) {
+                              <option
+                                [value]="option.value"
+                                [selected]="option.value === reach.get(perm.id)"
+                              >
+                                {{ option.label }}
+                              </option>
+                            }
+                          </select>
+                        }
                         <div
                           class="premium-switch"
+                          role="switch"
+                          tabindex="0"
+                          [attr.aria-checked]="isPermissionSelected(perm.id)"
+                          [attr.aria-label]="perm.module + ' ' + perm.action"
+                          (keydown.enter)="flip(perm.id, $event)"
+                          (keydown.space)="flip(perm.id, $event)"
                           [class.active]="isPermissionSelected(perm.id)"
                         >
                           <div class="premium-switch-thumb"></div>
@@ -115,6 +151,9 @@ export interface PermissionsDialogData {
         }
       </mat-dialog-content>
 
+      @if (saveError) {
+        <p class="save-error" role="alert">{{ saveError }}</p>
+      }
       <mat-dialog-actions align="end">
         <button mat-button mat-dialog-close>Cancel</button>
         <button
@@ -266,6 +305,25 @@ export interface PermissionsDialogData {
         line-height: 1.4;
       }
 
+      .perm-action {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .reach {
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 6px;
+        padding: 4px 8px;
+        font-size: 13px;
+      }
+      .save-error {
+        margin: 0;
+        padding: 12px 24px 0;
+        color: #fca5a5;
+      }
+
       /* Premium Switch Styles */
       .premium-switch {
         width: 44px;
@@ -323,6 +381,11 @@ export class RbacPermissionsDialogComponent implements OnInit {
   allPermissions: Permission[] = [];
   permissionGroups: { module: string; permissions: Permission[] }[] = [];
   selectedPermissionIds = new Set<string>();
+  /** Whose records each ticked permission covers. */
+  readonly reach = new Map<string, string>();
+  readonly hasReach = hasReach;
+  readonly reachOptions = reachOptions;
+  saveError = '';
   isLoading = true;
   isSaving = false;
 
@@ -337,6 +400,7 @@ export class RbacPermissionsDialogComponent implements OnInit {
       this.data.role.permissions.forEach((rp) => {
         if (rp.permissionId) {
           this.selectedPermissionIds.add(rp.permissionId);
+          this.reach.set(rp.permissionId, rp.dataScope);
         }
       });
     }
@@ -379,8 +443,17 @@ export class RbacPermissionsDialogComponent implements OnInit {
     if (fullySelected) {
       group.permissions.forEach((p) => this.selectedPermissionIds.delete(p.id));
     } else {
-      group.permissions.forEach((p) => this.selectedPermissionIds.add(p.id));
+      group.permissions.forEach((p) => this.togglePermission(p.id, true));
     }
+  }
+
+  flip(id: string, event: Event) {
+    event.preventDefault();
+    this.togglePermission(id, !this.isPermissionSelected(id));
+  }
+
+  setReach(id: string, event: Event) {
+    this.reach.set(id, (event.target as HTMLSelectElement).value);
   }
 
   isPermissionSelected(id: string): boolean {
@@ -390,6 +463,10 @@ export class RbacPermissionsDialogComponent implements OnInit {
   togglePermission(id: string, checked: boolean) {
     if (checked) {
       this.selectedPermissionIds.add(id);
+      // A built-in role gets its normal reach from the server.
+      if (!this.data.role.isSystem && !this.reach.has(id)) {
+        this.reach.set(id, 'OWN');
+      }
     } else {
       this.selectedPermissionIds.delete(id);
     }
@@ -397,17 +474,24 @@ export class RbacPermissionsDialogComponent implements OnInit {
 
   onSave() {
     this.isSaving = true;
+    this.saveError = '';
     const permissionIds = Array.from(this.selectedPermissionIds);
+    const grants = permissionIds.flatMap((permissionId) => {
+      const dataScope = this.reach.get(permissionId);
+      return dataScope ? [{ permissionId, dataScope }] : [];
+    });
 
     this.rbacService
-      .updateRolePermissions(this.data.role.id, permissionIds)
+      .updateRolePermissions(this.data.role.id, permissionIds, grants)
       .subscribe({
         next: (updatedRole) => {
           this.dialogRef.close(updatedRole);
         },
         error: (err) => {
-          console.error('Save failed', err);
           this.isSaving = false;
+          this.saveError =
+            err?.error?.message || 'Could not save the permissions. Try again.';
+          this.cdr.detectChanges();
         },
       });
   }
