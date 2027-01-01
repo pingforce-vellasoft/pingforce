@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -268,12 +269,19 @@ class SyncNotifier extends Notifier<SyncState> {
   }
 
   /// Mark an item as failed (will show in Sync Monitor with error)
-  void markFailed(String itemId, String errorMessage) {
+  ///
+  /// Attempts are limited. One that says nothing about the item itself does not
+  /// count, or work would get stuck for a missing connection or login.
+  void markFailed(
+    String itemId,
+    String errorMessage, {
+    bool countAttempt = true,
+  }) {
     state = state.copyWith(
       queue: state.queue.map((item) {
         if (item.id != itemId) return item;
         return item.copyWith(
-          retryCount: item.retryCount + 1,
+          retryCount: item.retryCount + (countAttempt ? 1 : 0),
           errorMessage: errorMessage,
         );
       }).toList(),
@@ -460,7 +468,7 @@ class SyncNotifier extends Notifier<SyncState> {
         }
       } catch (e) {
         for (final item in chunk) {
-          markFailed(item.id, e is StateError ? e.message : e.toString());
+          markFailed(item.id, _reasonOf(e), countAttempt: _isRefusal(e));
         }
       }
 
@@ -470,6 +478,27 @@ class SyncNotifier extends Notifier<SyncState> {
             : ((state.completedInBatch / state.totalInBatch) * 100).round(),
       );
     }
+  }
+
+  /// Whether the server looked at the work and said no.
+  static bool _isRefusal(Object error) {
+    if (error is! DioException) return false;
+    final status = error.response?.statusCode ?? 0;
+    return status >= 400 && status < 500 && !const {401, 429}.contains(status);
+  }
+
+  /// What the Sync Monitor shows; never the technical text of an exception.
+  static String _reasonOf(Object error) {
+    if (error is StateError) return error.message;
+    if (error is DioException) {
+      final status = error.response?.statusCode;
+      if (status == null) return 'No connection to the server.';
+      if (status == 401) return 'Sign in again to send this.';
+      final data = error.response?.data;
+      final message = data is Map ? data['message'] : null;
+      if (status < 500 && message is String) return message;
+    }
+    return 'Could not be sent. Try again.';
   }
 
   Future<void> _syncBatch(

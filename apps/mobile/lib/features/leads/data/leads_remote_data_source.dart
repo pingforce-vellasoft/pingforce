@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/sync/sync_rejection.dart';
 import '../presentation/lead_state.dart';
 
 /// Remote datasource for leads (3.4 LeadManagement). All lead HTTP traffic
@@ -92,15 +93,6 @@ class LeadsRemoteDataSourceImpl implements LeadsRemoteDataSource {
       '$_base/sync',
       data: leadSyncBody(payloads),
     );
-    final results = response.data?['results'];
-    if (results is! List) return;
-    final failed = results
-        .whereType<Map<String, dynamic>>()
-        .where((r) => r['status'] == 'FAILED')
-        .map((r) => '${r['clientRef']}: ${r['error'] ?? 'failed'}')
-        .toList();
-    if (failed.isNotEmpty) {
-      throw StateError('Lead sync failed for ${failed.join('; ')}');
-    }
+    SyncRejection.check(response.data);
   }
 }
