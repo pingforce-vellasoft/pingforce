@@ -55,9 +55,11 @@ export class DevicesRepository {
     search: string | undefined,
     skip: number,
     take: number,
+    scopeWhere: Record<string, unknown> = {},
   ): Promise<{ rows: EmployeeDevice[]; total: number }> {
     const where: Prisma.EmployeeDeviceWhereInput = {
       tenantId,
+      ...scopeWhere,
       ...(search
         ? {
             OR: [
@@ -163,9 +165,11 @@ export class DevicesRepository {
     status: string | undefined,
     skip: number,
     take: number,
+    scopeWhere: Record<string, unknown> = {},
   ): Promise<{ rows: DeviceChangeRequest[]; total: number }> {
     const where: Prisma.DeviceChangeRequestWhereInput = {
       tenantId,
+      ...scopeWhere,
       deletedAt: null,
       ...(status ? { status } : {}),
     };

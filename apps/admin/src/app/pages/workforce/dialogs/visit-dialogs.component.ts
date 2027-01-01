@@ -18,6 +18,11 @@ export interface CreateVisitDialogData {
   preselectedEmployeeId?: string;
 }
 
+export interface AssignVisitDialogData {
+  employees: VisitEmployee[];
+  visit: Visit;
+}
+
 export interface AssignVisitToEmployeeDialogData {
   employeeName: string;
   /** Open visits that can still be (re)assigned: PLANNED / REJECTED. */
@@ -174,6 +179,14 @@ export class CreateVisitDialogComponent {
   template: `
     <h2 mat-dialog-title>Assign Visit</h2>
     <mat-dialog-content>
+      <p class="visit-summary">
+        {{ data.visit.visitNumber }} — {{ data.visit.purpose }}<br />
+        @if (data.visit.employee; as current) {
+          Now assigned to {{ current.firstName }} {{ current.lastName }}
+        } @else {
+          Not assigned to anyone yet
+        }
+      </p>
       <form [formGroup]="form" class="dialog-form">
         <mat-form-field appearance="outline">
           <mat-label>Employee</mat-label>
@@ -215,7 +228,7 @@ export class CreateVisitDialogComponent {
 export class AssignVisitDialogComponent {
   private fb = inject(FormBuilder);
   readonly dialogRef = inject(MatDialogRef<AssignVisitDialogComponent>);
-  readonly data = inject<CreateVisitDialogData>(MAT_DIALOG_DATA);
+  readonly data = inject<AssignVisitDialogData>(MAT_DIALOG_DATA);
 
   readonly form = this.fb.nonNullable.group({
     employeeId: ['', Validators.required],

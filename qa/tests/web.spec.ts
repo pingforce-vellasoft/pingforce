@@ -244,8 +244,14 @@ test('N-RBAC-05/P2-RBAC-07 a team manager gets the pages and buttons of the role
   await expect(page.getByText('Employment Details')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 
-  // A pasted address the role cannot use goes back to the dashboard.
-  for (const path of ['workforce/leaves', 'rbac/roles', 'platform/tenants']) {
+  // A pasted address the role cannot use, or one that does not exist, goes
+  // back to the dashboard.
+  for (const path of [
+    'workforce/leaves',
+    'rbac/roles',
+    'platform/tenants',
+    'network',
+  ]) {
     await page.goto(`/dashboard/${path}`);
     await expect(page).toHaveURL(/\/dashboard$/);
   }

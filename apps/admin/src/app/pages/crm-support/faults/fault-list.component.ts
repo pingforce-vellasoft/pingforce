@@ -419,10 +419,6 @@ const OPEN_STATES: FaultStatus[] = [
         width: 18px;
         height: 18px;
       }
-      .search-input {
-        padding-left: 34px;
-        min-width: 240px;
-      }
       .search-input,
       .select-input,
       .date-input {
@@ -433,6 +429,10 @@ const OPEN_STATES: FaultStatus[] = [
         color: #e5e7eb;
         font-size: 0.875rem;
         outline: none;
+      }
+      .search-input {
+        padding-left: 34px;
+        min-width: 240px;
       }
       .clear-btn {
         background: transparent;

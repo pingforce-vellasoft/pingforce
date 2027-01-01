@@ -39,6 +39,13 @@
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 24px;
+
+  /* No Material theme is loaded, so these would be see-through */
+  --mat-tooltip-container-color: #334155;
+  --mat-tooltip-supporting-text-color: #f8fafc;
+  --mat-snack-bar-container-color: #334155;
+  --mat-snack-bar-supporting-text-color: #f8fafc;
+  --mat-snack-bar-button-color: #a5b4fc;
 }
 
 body {

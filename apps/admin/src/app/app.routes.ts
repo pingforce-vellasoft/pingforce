@@ -309,4 +309,6 @@ export const appRoutes: Route[] = [
     redirectTo: '/dashboard',
     pathMatch: 'full',
   },
+  // A mistyped or old address opens the dashboard instead of a blank page.
+  { path: '**', redirectTo: '/dashboard' },
 ];

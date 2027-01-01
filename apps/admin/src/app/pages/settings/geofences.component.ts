@@ -59,13 +59,15 @@ import { AuthService } from '../../core/auth/auth.service';
         <!-- One-vs-many policy. Turning it off does not strip assignments
              employees already hold; it governs what may be newly assigned. -->
         <div class="policy-toggle">
-          <mat-slide-toggle
-            [ngModel]="allowMultiple()"
-            (ngModelChange)="onPolicyChange($event)"
-            [disabled]="policySaving() || !auth.can('GEOFENCES:ASSIGN')"
-          >
-            Allow multiple geofences per employee
-          </mat-slide-toggle>
+          @if (auth.can('GEOFENCES:ASSIGN')) {
+            <mat-slide-toggle
+              [ngModel]="allowMultiple()"
+              (ngModelChange)="onPolicyChange($event)"
+              [disabled]="policySaving()"
+            >
+              Allow multiple geofences per employee
+            </mat-slide-toggle>
+          }
           <span class="policy-hint">
             {{
               allowMultiple()
@@ -99,12 +101,15 @@ import { AuthService } from '../../core/auth/auth.service';
             <div>
               <strong>{{ cov.unassignedEmployees }}</strong> of
               {{ cov.totalEmployees }}
-              {{
-                cov.unassignedEmployees === 1 ? 'employee is' : 'employees are'
-              }}
+              {{ cov.totalEmployees === 1 ? 'employee' : 'employees' }}
+              {{ cov.unassignedEmployees === 1 ? 'is' : 'are' }}
               not assigned to any geofence and
-              <strong>cannot punch attendance</strong>. Assign them to a
-              location below.
+              <strong>cannot punch attendance</strong>.
+              {{
+                auth.can('GEOFENCES:ASSIGN')
+                  ? 'Assign them to a location below.'
+                  : 'Ask an admin to assign them to a location.'
+              }}
             </div>
           </div>
         } @else {
@@ -285,9 +290,11 @@ import { AuthService } from '../../core/auth/auth.service';
                     [class.unstaffed]="assignedCount(element.id) === 0"
                     (click)="manageEmployees(element)"
                     [matTooltip]="
-                      assignedCount(element.id) === 0
-                        ? 'Nobody can punch attendance here yet — assign employees'
-                        : 'Manage the employees assigned to this geofence'
+                      !auth.can('GEOFENCES:ASSIGN')
+                        ? 'See the employees assigned to this geofence'
+                        : assignedCount(element.id) === 0
+                          ? 'Nobody can punch attendance here yet — assign employees'
+                          : 'Manage the employees assigned to this geofence'
                     "
                   >
                     <mat-icon>{{
@@ -812,6 +819,22 @@ export class GeofenceSettingsComponent
 
   // ── Map picker ─────────────────────────────────────────────────────────────
 
+  /** The map settings belong to the Connection Map; without it OSM stays. */
+  private loadMapConfig(): void {
+    if (!this.auth.can('NETWORK:READ') && !this.auth.can('NETWORK:READ_OWN'))
+      return;
+    this.networkService.getMapConfig().subscribe({
+      next: (config) => {
+        if (!this.map) return;
+        this.tileLayer?.remove();
+        this.tileLayer = buildTileLayer(config).addTo(this.map);
+      },
+      error: () => {
+        // Keep the OSM default when the config endpoint is unavailable.
+      },
+    });
+  }
+
   private initPickerMap() {
     const host = this.pickerMapEl?.nativeElement;
     if (!host) return;
@@ -823,16 +846,7 @@ export class GeofenceSettingsComponent
     });
     // Free default first; swap when the platform map config arrives.
     this.tileLayer = buildTileLayer(null).addTo(this.map);
-    this.networkService.getMapConfig().subscribe({
-      next: (config) => {
-        if (!this.map) return;
-        this.tileLayer?.remove();
-        this.tileLayer = buildTileLayer(config).addTo(this.map);
-      },
-      error: () => {
-        // Keep the OSM default when the config endpoint is unavailable.
-      },
-    });
+    this.loadMapConfig();
 
     this.map.on('click', (event: L.LeafletMouseEvent) =>
       this.setCoordinates(event.latlng.lat, event.latlng.lng),

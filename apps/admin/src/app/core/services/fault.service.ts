@@ -67,6 +67,7 @@ export interface FaultTimelineEntry {
   notes?: string | null;
   isCustomerVisible: boolean;
   createdBy?: string | null;
+  createdByName?: string | null;
   createdAt: string;
 }
 

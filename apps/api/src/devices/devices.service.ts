@@ -10,6 +10,7 @@ import {
 import { IPrismaService } from '@pingforce-monorepo/shared';
 import { EmployeeDevice, DeviceChangeRequest } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { RbacService } from '../rbac/rbac.service';
 import { SessionService } from '../auth/session.service';
 import { DevicesRepository } from './devices.repository';
 import {
@@ -56,6 +57,7 @@ export class DevicesService {
     private readonly repo: DevicesRepository,
     private readonly audit: AuditService,
     private readonly sessions: SessionService,
+    private readonly rbac: RbacService,
   ) {}
 
   // ── Employee self-service ────────────────────────────────────────────────
@@ -412,17 +414,52 @@ export class DevicesService {
 
   // ── Admin / HR ───────────────────────────────────────────────────────────
 
+  /** Limits the lists to employees in the caller's team; null for none. */
+  private async listScope(
+    actor: ActorContext,
+  ): Promise<Record<string, unknown> | null> {
+    const scope = await this.rbac.resolveScopeIds(
+      actor.tenantId,
+      actor.userId,
+      'DEVICES',
+      ['READ'],
+    );
+    return this.rbac.employeeScopeWhere(scope);
+  }
+
+  /** 404s for an employee outside the caller's team, as if it did not exist. */
+  private async assertMayDecide(
+    actor: ActorContext,
+    employeeId: string,
+    message: string,
+  ): Promise<void> {
+    const scope = await this.rbac.resolveScopeIds(
+      actor.tenantId,
+      actor.userId,
+      'DEVICES',
+      ['APPROVE'],
+    );
+    if (
+      scope.kind !== 'ALL' &&
+      !(scope.kind === 'IDS' && scope.employeeIds.includes(employeeId))
+    )
+      throw new NotFoundException(message);
+  }
+
   async listDevices(
     actor: ActorContext,
     search?: string,
     skip = 0,
     take = 50,
   ): Promise<{ rows: EmployeeDevice[]; total: number }> {
+    const scopeWhere = await this.listScope(actor);
+    if (scopeWhere === null) return { rows: [], total: 0 };
     return this.repo.listDevices(
       actor.tenantId,
       search,
       Math.max(skip, 0),
       Math.min(Math.max(take, 1), 200),
+      scopeWhere,
     );
   }
 
@@ -435,11 +472,14 @@ export class DevicesService {
     rows: Array<DeviceChangeRequest & { priorRequestCount: number }>;
     total: number;
   }> {
+    const scopeWhere = await this.listScope(actor);
+    if (scopeWhere === null) return { rows: [], total: 0 };
     const { rows, total } = await this.repo.listRequests(
       actor.tenantId,
       status,
       Math.max(skip, 0),
       Math.min(Math.max(take, 1), 200),
+      scopeWhere,
     );
 
     // How often this employee has asked before is the signal an approver needs
@@ -471,6 +511,11 @@ export class DevicesService {
     const request = await this.repo.findRequest(actor.tenantId, requestId);
     if (!request)
       throw new NotFoundException('Device change request not found');
+    await this.assertMayDecide(
+      actor,
+      request.employeeId,
+      'Device change request not found',
+    );
     if (request.status !== DeviceChangeStatus.PENDING) {
       throw new BadRequestException('This request has already been reviewed.');
     }
@@ -612,6 +657,11 @@ export class DevicesService {
     const request = await this.repo.findRequest(actor.tenantId, requestId);
     if (!request)
       throw new NotFoundException('Device change request not found');
+    await this.assertMayDecide(
+      actor,
+      request.employeeId,
+      'Device change request not found',
+    );
     if (request.status !== DeviceChangeStatus.PENDING) {
       throw new BadRequestException('This request has already been reviewed.');
     }
@@ -652,6 +702,7 @@ export class DevicesService {
       where: { id: deviceRowId, tenantId: actor.tenantId },
     });
     if (!device) throw new NotFoundException('Device not found');
+    await this.assertMayDecide(actor, device.employeeId, 'Device not found');
 
     const employee = await this.prisma.employee.findFirst({
       where: { id: device.employeeId, tenantId: actor.tenantId },

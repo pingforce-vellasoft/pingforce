@@ -197,6 +197,9 @@ import { AuthService } from '../../../core/auth/auth.service';
                       </span>
                       <span class="entry-time">
                         {{ entry.createdAt | date: 'medium' }}
+                        @if (entry.createdByName) {
+                          · by {{ entry.createdByName }}
+                        }
                       </span>
                       @if (entry.isCustomerVisible) {
                         <button
@@ -375,7 +378,7 @@ import { AuthService } from '../../../core/auth/auth.service';
       }
       .header-main {
         min-width: 0;
-        flex: 1;
+        flex: 1 1 320px;
       }
       .title-row {
         display: flex;

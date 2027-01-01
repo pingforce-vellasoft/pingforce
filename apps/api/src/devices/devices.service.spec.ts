@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { DevicesService } from './devices.service';
 import { DevicesRepository } from './devices.repository';
 import { AuditService } from '../audit/audit.service';
@@ -80,15 +81,25 @@ function makeService(o: Overrides = {}) {
 
   const audit = { log: jest.fn().mockResolvedValue(undefined) };
   const sessions = { revokeAllForUser: jest.fn().mockResolvedValue(undefined) };
+  const rbac = {
+    resolveScopeIds: jest.fn().mockResolvedValue({ kind: 'ALL' }),
+    employeeScopeWhere: (scope: { kind: string; employeeIds?: string[] }) =>
+      scope.kind === 'NONE'
+        ? null
+        : scope.kind === 'ALL'
+          ? {}
+          : { employeeId: { in: scope.employeeIds } },
+  };
 
   const service = new DevicesService(
     prisma as unknown as ConstructorParameters<typeof DevicesService>[0],
     repo as unknown as DevicesRepository,
     audit as unknown as AuditService,
     sessions as unknown as SessionService,
+    rbac as never,
   );
 
-  return { service, prisma, repo, audit, sessions };
+  return { service, prisma, repo, audit, sessions, rbac };
 }
 
 const BIND_DTO: BindDeviceDto = {
@@ -403,5 +414,39 @@ describe('DevicesService — admin revoke', () => {
     await expect(service.revokeDevice(ACTOR, 'dev-row-1')).rejects.toThrow(
       /not found/i,
     );
+  });
+});
+
+describe('DevicesService — team limits', () => {
+  const TEAM = { kind: 'IDS', employeeIds: ['team-emp'], userIds: [] };
+
+  it('lists only the devices of the team', async () => {
+    const { service, repo, rbac } = makeService();
+    rbac.resolveScopeIds.mockResolvedValue(TEAM);
+    await service.listDevices(ACTOR);
+    await service.listChangeRequests(ACTOR);
+    const where = { employeeId: { in: ['team-emp'] } };
+    expect(repo.listDevices.mock.calls[0][4]).toEqual(where);
+    expect(repo.listRequests.mock.calls[0][4]).toEqual(where);
+  });
+
+  it('answers 404 for a device or request of another team', async () => {
+    const other = { id: 'x1', employeeId: 'other-emp', status: 'PENDING' };
+    const { service, prisma, rbac } = makeService({
+      request: other as never,
+      deviceById: other as never,
+    });
+    rbac.resolveScopeIds.mockResolvedValue(TEAM);
+    await expect(service.approveChangeRequest(ACTOR, 'x1')).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(
+      service.rejectChangeRequest(ACTOR, 'x1', 'no'),
+    ).rejects.toThrow(NotFoundException);
+    await expect(service.revokeDevice(ACTOR, 'x1')).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.deviceChangeRequest.update).not.toHaveBeenCalled();
   });
 });

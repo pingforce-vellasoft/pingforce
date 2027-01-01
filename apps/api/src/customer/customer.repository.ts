@@ -23,6 +23,20 @@ function hasPrismaCode(error: unknown, code: string): boolean {
   );
 }
 
+/** A parent or child may belong to another team: then only its name shows. */
+function relatedCustomer(scopeWhere: Prisma.CustomerWhereInput) {
+  return Object.keys(scopeWhere).length === 0
+    ? true
+    : {
+        select: {
+          id: true,
+          customerCode: true,
+          legalName: true,
+          displayName: true,
+        },
+      };
+}
+
 @Injectable()
 export class CustomerRepository extends PrismaRepository<
   Customer,
@@ -38,7 +52,7 @@ export class CustomerRepository extends PrismaRepository<
 
   override async create(
     tenantId: string,
-    data: CreateCustomerDto,
+    data: CreateCustomerDto & { createdBy?: string },
   ): Promise<Customer> {
     try {
       return await super.create(tenantId, data);
@@ -54,11 +68,12 @@ export class CustomerRepository extends PrismaRepository<
     tenantId: string,
     skip?: number,
     take?: number,
+    scopeWhere: Prisma.CustomerWhereInput = {},
   ): Promise<Customer[]> {
     return this.delegate.findMany({
-      where: { tenantId },
+      where: { tenantId, ...scopeWhere },
       include: {
-        parentCustomer: true,
+        parentCustomer: relatedCustomer(scopeWhere),
         accountManager: SAFE_USER_SELECT,
       },
       orderBy: { createdAt: 'desc' },
@@ -70,12 +85,13 @@ export class CustomerRepository extends PrismaRepository<
   override async findById(
     tenantId: string,
     id: string,
+    scopeWhere: Prisma.CustomerWhereInput = {},
   ): Promise<Customer | null> {
     return this.delegate.findFirst({
-      where: { id, tenantId },
+      where: { id, tenantId, ...scopeWhere },
       include: {
-        parentCustomer: true,
-        childCustomers: true,
+        parentCustomer: relatedCustomer(scopeWhere),
+        childCustomers: relatedCustomer(scopeWhere),
         accountManager: SAFE_USER_SELECT,
       },
     });

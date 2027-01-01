@@ -110,6 +110,11 @@ export class CreateFaultHandler implements ICommandHandler<CreateFaultCommand> {
         currentUser.userId,
         { ...faultInput, assignedToId },
         slaDeadline,
+        assignedToId
+          ? `Fault created and assigned to ${await this.faultsRepository
+              .userNames(tenantId, [assignedToId])
+              .then((names) => names.get(assignedToId))}`
+          : undefined,
       );
 
       this.eventBus.publish(
@@ -303,12 +308,21 @@ export class AssignFaultHandler implements ICommandHandler<AssignFaultCommand> {
         );
     }
 
+    let notes = assignFaultDto.notes;
+    if (assignedToId) {
+      const names = await this.faultsRepository.userNames(tenantId, [
+        assignedToId,
+      ]);
+      const to = `Assigned to ${names.get(assignedToId)}`;
+      notes = notes ? `${to}: ${notes}` : to;
+    }
+
     const fault = await this.faultsRepository.assignFault(
       tenantId,
       id,
       currentUser.userId,
       assignedToId,
-      assignFaultDto.notes,
+      notes,
       scopeWhere,
     );
 

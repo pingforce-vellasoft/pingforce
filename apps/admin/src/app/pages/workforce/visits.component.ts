@@ -210,7 +210,7 @@ const STATUS_FILTERS = [
         width: 220px;
       }
       .table-container {
-        overflow: hidden;
+        overflow-x: auto;
         padding: 0;
       }
       table {
@@ -373,7 +373,7 @@ export class VisitsComponent implements OnInit {
   assign(visit: Visit): void {
     const dialogRef = this.dialog.open(AssignVisitDialogComponent, {
       panelClass: 'premium-dialog',
-      data: { employees: this.employees },
+      data: { employees: this.employees, visit },
     });
     dialogRef.afterClosed().subscribe((employeeId) => {
       if (!employeeId) return;
