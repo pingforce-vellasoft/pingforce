@@ -213,6 +213,16 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
 
     final faults = state.faultsForTab(tab);
 
+    // Only without any fault: a fault that could not be opened must not hide
+    // the list, and a failed load must not look like an empty list.
+    if (state.allFaults.isEmpty && state.errorMessage != null) {
+      return AppErrorState(
+        type: AppErrorType.network,
+        message: state.errorMessage,
+        onRetry: () => ref.read(faultNotifierProvider.notifier).load(),
+      );
+    }
+
     if (faults.isEmpty) {
       return AppEmptyState(
         type: AppEmptyStateType.noFaultsAssigned,
@@ -220,14 +230,6 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
         onAction: tab == 'All'
             ? () => ref.read(faultNotifierProvider.notifier).goToCreate(context)
             : null,
-      );
-    }
-
-    if (state.errorMessage != null) {
-      return AppErrorState(
-        type: AppErrorType.network,
-        message: state.errorMessage,
-        onRetry: () => ref.read(faultNotifierProvider.notifier).load(),
       );
     }
 

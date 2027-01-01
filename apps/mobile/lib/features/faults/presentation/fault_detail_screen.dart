@@ -68,7 +68,9 @@ class _FaultDetailScreenState extends ConsumerState<FaultDetailScreen>
     final state = ref.watch(faultNotifierProvider);
     final fault = state.selectedFault;
 
-    if (fault == null) {
+    // The fault opened before this one is still in the state until this one
+    // has loaded: never show it here, or the wrong fault gets changed.
+    if (fault == null || fault.summary.id != widget.faultId) {
       return Scaffold(
         appBar: AppBar(title: const Text('Fault')),
         body: state.isLoadingDetail
