@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -275,6 +276,13 @@ export class PunchHandler implements ICommandHandler<PunchCommand> {
           session: { ...openSession, punchOut },
           direction: 'OUT' as const,
         };
+      }
+
+      // Only a new check-in: someone already at work can still check out.
+      if (user.isAttendanceEnabled === false) {
+        throw new ForbiddenException(
+          'Attendance is switched off for your workspace. Contact your administrator.',
+        );
       }
 
       // Debounce duplicate check-ins only — a check-out (openSession above)

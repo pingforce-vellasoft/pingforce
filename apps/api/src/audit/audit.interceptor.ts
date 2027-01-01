@@ -3,6 +3,7 @@ import {
   NestInterceptor,
   ExecutionContext,
   CallHandler,
+  Logger,
 } from '@nestjs/common';
 import { Observable, tap } from 'rxjs';
 import { AuditService } from './audit.service';
@@ -34,6 +35,36 @@ function sanitize(value: unknown, depth = 0): unknown {
   return value;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The workspace a platform (Super Admin) action belongs to. Audit rows hang
+ * off a tenant, and 'SYSTEM' is not one: the workspace being managed, the one
+ * picked in the portal's switcher, or the one the result belongs to.
+ */
+function platformTarget(
+  request: {
+    method: string;
+    params?: Record<string, string>;
+    headers?: Record<string, string | string[] | undefined>;
+  },
+  segments: string[],
+  result: unknown,
+): string | undefined {
+  const body = (result ?? {}) as { id?: unknown; tenantId?: unknown };
+  const switchedTo = request.headers?.['x-tenant-id'];
+  const byRoute: Record<string, unknown[]> = {
+    tenants: [request.params?.['id'] ?? body.id],
+    // Platform business, whatever workspace the switcher happens to show.
+    billing: [body.tenantId],
+    platform: [],
+  };
+  const candidates = byRoute[segments[0]] ?? [switchedTo, body.tenantId];
+  return candidates.find(
+    (c): c is string => typeof c === 'string' && UUID.test(c),
+  );
+}
+
 /**
  * Global interceptor: records every mutating HTTP request into the audit
  * trail (AuditLogs.md §4). Reads are not audited here; sensitive reads (audit
@@ -41,6 +72,8 @@ function sanitize(value: unknown, depth = 0): unknown {
  */
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(AuditInterceptor.name);
+
   constructor(private readonly auditService: AuditService) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -52,22 +85,38 @@ export class AuditInterceptor implements NestInterceptor {
 
     const path: string = request.originalUrl?.split('?')[0] ?? request.url;
     const user = request.user;
-    const record = (outcome: 'SUCCESS' | 'FAILURE', statusCode?: number) => {
+    const record = (
+      outcome: 'SUCCESS' | 'FAILURE',
+      statusCode?: number,
+      result?: unknown,
+    ) => {
       // Unauthenticated mutations on public routes (login, register) still get
       // audited under the tenant once known; otherwise skip — nothing to scope to.
-      const tenantId: string | undefined = user?.tenantId;
-      if (!tenantId) return;
+      if (!user?.tenantId) return;
 
       const segments = path.replace(/^\/api\/v\d+\//, '').split('/');
+      let tenantId: string = user.tenantId;
+      if (tenantId === 'SYSTEM') {
+        // Routes under /:tenantId (module access) write their own entry.
+        if (request.params?.tenantId) return;
+        const target = platformTarget(request, segments, result);
+        if (!target) {
+          // Plans and platform settings belong to no workspace. Never the
+          // body here: platform settings carry map provider keys.
+          this.logger.log({
+            msg: 'Platform action',
+            action: `${method} ${path}`,
+            outcome,
+            actorId: user.userId,
+            requestId: request.requestId,
+          });
+          return;
+        }
+        tenantId = target;
+      }
       const module = (segments[0] ?? 'UNKNOWN').toUpperCase();
       const entityId =
-        request.params?.id ??
-        segments.find((s: string) =>
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-            s,
-          ),
-        ) ??
-        '-';
+        request.params?.id ?? segments.find((s: string) => UUID.test(s)) ?? '-';
 
       const includeBody = !BODY_BLOCKLIST_PREFIXES.some((p) =>
         path.startsWith(p),
@@ -93,7 +142,7 @@ export class AuditInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       tap({
-        next: () => record('SUCCESS'),
+        next: (result) => record('SUCCESS', undefined, result),
         error: (err) => record('FAILURE', err?.status),
       }),
     );

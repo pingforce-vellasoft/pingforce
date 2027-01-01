@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { IPrismaService } from '@pingforce-monorepo/shared';
 import { CreatePlanDto } from './dto/create-plan.dto';
 import { UpdatePlanDto } from './dto/update-plan.dto';
@@ -83,6 +88,18 @@ export class PlansService {
 
   async remove(id: string, userId?: string) {
     await this.ensureExists(id);
+    const inUse = await this.prisma.tenantSubscription.count({
+      where: {
+        planId: id,
+        deletedAt: null,
+        status: { notIn: ['CANCELLED', 'EXPIRED'] },
+      },
+    });
+    if (inUse > 0) {
+      throw new ConflictException(
+        `This plan still has ${inUse} running subscription(s). Set it to inactive to stop selling it.`,
+      );
+    }
     return this.prisma.plan.update({
       where: { id },
       data: {

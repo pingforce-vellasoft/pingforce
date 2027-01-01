@@ -668,6 +668,12 @@ export class PlatformSettingsComponent implements OnInit {
 
   saveCompliance() {
     const vals = this.complianceForm.value;
+    if (!(vals.maxGeofenceRadius > 0)) {
+      this.snackBar.open('Enter a radius above 0 meters', 'Close', {
+        duration: 3000,
+      });
+      return;
+    }
     const payload = [
       {
         key: 'MAX_GEOFENCE_RADIUS',

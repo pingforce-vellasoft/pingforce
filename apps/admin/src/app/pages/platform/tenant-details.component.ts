@@ -1,5 +1,6 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { Location } from '@angular/common';
+import { apiErrorText } from '../../core/services/finance.service';
 import { PlatformService } from '../../core/services/platform.service';
 import { NetworkService } from '../../core/services/network.service';
 import { ActivatedRoute } from '@angular/router';
@@ -266,6 +267,7 @@ import {
                 <span class="label">Module Enabled</span>
                 <span class="value">
                   <mat-slide-toggle
+                    aria-label="Connection Map enabled"
                     [checked]="networkAccess.enabled"
                     (change)="updateNetworkAccess({ enabled: $event.checked })"
                   ></mat-slide-toggle>
@@ -873,10 +875,12 @@ export class TenantDetailsComponent implements OnInit {
           duration: 3000,
         });
       },
-      error: () =>
-        this.snackBar.open('Failed to update tenant', 'Close', {
-          duration: 3000,
-        }),
+      error: (err) =>
+        this.snackBar.open(
+          apiErrorText(err, 'Failed to update tenant'),
+          'Close',
+          { duration: 5000 },
+        ),
     });
   }
 
