@@ -399,15 +399,15 @@ export interface GeofenceEmployeesDialogData {
         gap: 8px;
         flex-wrap: wrap;
         font-size: 12px;
-        background: #f5f7fa;
-        color: #1f2937;
+        background: rgba(99, 102, 241, 0.12);
+        border: 1px solid rgba(99, 102, 241, 0.35);
+        color: #e2e8f0;
         border-radius: 8px;
         padding: 8px 12px;
         margin-bottom: 12px;
       }
       .policy-note mat-checkbox {
-        --mat-checkbox-label-text-color: #1f2937;
-        --mat-checkbox-unselected-icon-color: #1f2937;
+        --mat-checkbox-unselected-icon-color: #cbd5e1;
       }
       .policy-note mat-icon {
         font-size: 16px;
