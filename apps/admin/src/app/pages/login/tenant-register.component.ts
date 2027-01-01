@@ -53,6 +53,7 @@ import { AuthService } from '../../core/auth/auth.service';
                 placeholder="Acme Corp"
               />
               <mat-icon matIconPrefix>business</mat-icon>
+              <mat-error>Enter the company name.</mat-error>
             </mat-form-field>
 
             <div class="form-section-title">Admin Account</div>
@@ -61,11 +62,13 @@ import { AuthService } from '../../core/auth/auth.service';
               <mat-form-field appearance="fill" class="half-width">
                 <mat-label>First Name</mat-label>
                 <input matInput formControlName="adminFirstName" />
+                <mat-error>Enter the first name.</mat-error>
               </mat-form-field>
 
               <mat-form-field appearance="fill" class="half-width">
                 <mat-label>Last Name</mat-label>
                 <input matInput formControlName="adminLastName" />
+                <mat-error>Enter the last name.</mat-error>
               </mat-form-field>
             </div>
 
@@ -73,6 +76,7 @@ import { AuthService } from '../../core/auth/auth.service';
               <mat-label>Admin Email</mat-label>
               <input matInput formControlName="adminEmail" type="email" />
               <mat-icon matIconPrefix>email</mat-icon>
+              <mat-error>Enter a valid email address.</mat-error>
             </mat-form-field>
 
             <mat-form-field appearance="fill" class="full-width">
@@ -94,6 +98,7 @@ import { AuthService } from '../../core/auth/auth.service';
                 }}</mat-icon>
               </button>
               <mat-hint>At least 12 characters.</mat-hint>
+              <mat-error>Enter at least 12 characters.</mat-error>
             </mat-form-field>
 
             @if (errorMessage) {
@@ -107,7 +112,7 @@ import { AuthService } from '../../core/auth/auth.service';
               color="primary"
               type="submit"
               class="submit-btn"
-              [disabled]="registerForm.invalid || isLoading"
+              [disabled]="isLoading"
             >
               @if (!isLoading) {
                 <span>Register</span>
@@ -247,6 +252,8 @@ export class TenantRegisterComponent implements OnInit {
   }
 
   onSubmit() {
+    // Shows the message under every field that still needs attention.
+    this.registerForm.markAllAsTouched();
     if (this.registerForm.valid) {
       this.isLoading = true;
       this.errorMessage = '';

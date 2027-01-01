@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import Razorpay from 'razorpay';
@@ -87,17 +87,21 @@ export class RazorpayProvider implements PaymentProvider {
 
   verifyWebhook(rawBody: Buffer, signature: string): VerifiedWebhook {
     if (!this.webhookSecret) {
-      throw new Error('Razorpay webhook secret not configured');
+      // Nothing can be verified, so nothing is accepted.
+      this.logger.warn('Webhook refused: RAZORPAY_WEBHOOK_SECRET is not set');
+      throw new BadRequestException('Invalid webhook signature');
     }
     const expected = crypto
       .createHmac('sha256', this.webhookSecret)
       .update(rawBody)
       .digest('hex');
+    // Compare byte lengths: timingSafeEqual throws when they differ.
+    const given = Buffer.from(signature);
+    const wanted = Buffer.from(expected);
     const valid =
-      signature.length === expected.length &&
-      crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+      given.length === wanted.length && crypto.timingSafeEqual(given, wanted);
     if (!valid) {
-      throw new Error('Invalid Razorpay webhook signature');
+      throw new BadRequestException('Invalid webhook signature');
     }
     const parsed = JSON.parse(rawBody.toString('utf8')) as Record<
       string,

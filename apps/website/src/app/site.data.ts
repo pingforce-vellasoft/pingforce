@@ -10,10 +10,6 @@ import { Feature, Plan } from './site.model';
  */
 @Injectable({ providedIn: 'root' })
 export class SiteContentService {
-  /** Dummy Play Store URL — replace once the app is live on Google Play. */
-  readonly playStoreUrl =
-    'https://play.google.com/store/apps/details?id=com.vellasoft.pingforce';
-
   readonly features: readonly Feature[] = [
     {
       icon: '📍',

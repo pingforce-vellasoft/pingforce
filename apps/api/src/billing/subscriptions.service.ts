@@ -79,7 +79,8 @@ export class SubscriptionsService {
     if (plan.isCustom || plan.amount === 0) {
       return {
         mode: 'contact_sales',
-        message: 'This plan is priced individually. Our team will reach out.',
+        message:
+          'This plan is priced individually. Please email hello@pingforce.in.',
       };
     }
 
@@ -90,7 +91,7 @@ export class SubscriptionsService {
       return {
         mode: 'contact_sales',
         message:
-          'Online checkout is not available yet. Our team will help you subscribe.',
+          'Online checkout is not available yet. Please email hello@pingforce.in and we will help you subscribe.',
       };
     }
 
@@ -99,7 +100,7 @@ export class SubscriptionsService {
       return {
         mode: 'contact_sales',
         message:
-          'Online checkout is not available yet. Our team will help you subscribe.',
+          'Online checkout is not available yet. Please email hello@pingforce.in and we will help you subscribe.',
       };
     }
 
