@@ -213,11 +213,8 @@ class NavDestinations {
         permissionKey: 'visits.view',
         showInBottomNav: true,
         badgeCount: badgeCount,
-        fab: const DestinationFabConfig(
-          tooltip: 'New Visit',
-          icon: Icons.add_location_alt_rounded,
-          route: '/visits/new',
-        ),
+        // No FAB: only field roles have this tab, and planning a visit is for
+        // their manager. The API refuses it (no CREATE on VISITS).
       );
 
   /// The customer's own complaint register — the customer-facing counterpart

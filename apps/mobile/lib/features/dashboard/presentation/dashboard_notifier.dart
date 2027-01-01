@@ -292,18 +292,8 @@ class DashboardNotifier extends Notifier<DashboardState> {
       ),
     );
 
-    // Log Visit is geolocation visit tracking — field-employee only. Non-field
-    // roles have no visits.view, so RouteGuard would bounce the tap; hide it.
-    if (isFieldRole) {
-      actions.add(
-        const QuickAction(
-          id: 'visit',
-          label: 'Log Visit',
-          iconName: 'map',
-          route: '/visits/new',
-        ),
-      );
-    }
+    // No visit tile: field staff cannot create visits, and the ones planned for
+    // them are on the Visits tab right below.
 
     actions.add(
       const QuickAction(
