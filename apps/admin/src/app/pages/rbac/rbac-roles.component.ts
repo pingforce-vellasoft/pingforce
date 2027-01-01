@@ -31,7 +31,7 @@ import { AuthService } from '../../core/auth/auth.service';
       </div>
 
       <div class="actions-bar">
-        @if (auth.can('ROLES:CREATE')) {
+        @if (auth.can('ROLES:CREATE') && !needsWorkspace) {
           <button
             mat-flat-button
             color="primary"
@@ -127,7 +127,13 @@ import { AuthService } from '../../core/auth/auth.service';
         @if (dataSource.length === 0) {
           <div class="empty-state">
             <mat-icon>shield</mat-icon>
-            <p>No roles found.</p>
+            <p>
+              {{
+                needsWorkspace
+                  ? 'Choose a workspace at the top right to see its roles.'
+                  : 'No roles found.'
+              }}
+            </p>
           </div>
         }
       </div>
@@ -278,6 +284,11 @@ export class RbacRolesComponent implements OnInit {
   private rbacService = inject(RbacService);
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
+
+  /** Roles belong to a workspace; a Super Admin starts without one. */
+  readonly needsWorkspace =
+    this.auth.currentUser()?.roleCode === 'SUPER_ADMIN' &&
+    !this.auth.impersonatedTenantId();
 
   displayedColumns: string[] = ['name', 'code', 'system', 'actions'];
   dataSource: Role[] = [];

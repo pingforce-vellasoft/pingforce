@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { FormsModule } from '@angular/forms';
+import { apiErrorText } from '../../core/services/finance.service';
 import { PlatformService } from '../../core/services/platform.service';
 
 @Component({
@@ -442,8 +443,8 @@ export class CreateTenantComponent {
   get isValid(): boolean {
     // Password is generated server-side — no longer collected here.
     return !!(
-      this.formData.name &&
-      this.formData.contactEmail &&
+      this.formData.name.trim() &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.formData.contactEmail.trim()) &&
       this.formData.contactPhone
     );
   }
@@ -460,7 +461,9 @@ export class CreateTenantComponent {
 
     const payload = {
       ...this.formData,
-      adminEmail: this.formData.contactEmail,
+      name: this.formData.name.trim(),
+      contactEmail: this.formData.contactEmail.trim(),
+      adminEmail: this.formData.contactEmail.trim(),
     };
 
     this.platformService.createTenant(payload).subscribe({
@@ -474,9 +477,11 @@ export class CreateTenantComponent {
       },
       error: (err) => {
         console.error(err);
-        this.snackBar.open('Failed to create tenant', 'Close', {
-          duration: 3000,
-        });
+        this.snackBar.open(
+          apiErrorText(err, 'Failed to create tenant'),
+          'Close',
+          { duration: 5000 },
+        );
         this.isSubmitting = false;
       },
     });

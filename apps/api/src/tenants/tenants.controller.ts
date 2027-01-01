@@ -18,6 +18,8 @@ interface AuthRequest {
   user: { userId: string; tenantId: string };
 }
 
+import { CreateTenantDto } from './dto/create-tenant.dto';
+import { UpdateProvisioningDto } from './dto/update-provisioning.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 @Controller('tenants')
 @UseGuards(JwtAuthGuard, RbacGuard)
@@ -32,7 +34,7 @@ export class TenantsController {
 
   @Post()
   @RequirePermission('platform', 'manage')
-  async create(@Body() body: any) {
+  async create(@Body() body: CreateTenantDto) {
     return this.tenantsService.create(body);
   }
 
@@ -62,13 +64,12 @@ export class TenantsController {
   @RequirePermission('platform', 'manage')
   async updateProvisioning(
     @Param('id') id: string,
-    @Body()
-    body: { isAttendanceEnabled: boolean; maxFieldStaff: number | null },
+    @Body() body: UpdateProvisioningDto,
   ) {
     return this.tenantsService.updateProvisioning(
       id,
       body.isAttendanceEnabled,
-      body.maxFieldStaff,
+      body.maxFieldStaff ?? null,
     );
   }
 

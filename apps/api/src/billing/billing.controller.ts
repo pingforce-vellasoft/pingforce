@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -10,6 +11,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { SubscriptionStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../rbac/guards/rbac.guard';
 import { PlatformAdminGuard } from '../rbac/guards/platform-admin.guard';
@@ -20,6 +22,9 @@ import { BillingAnalyticsService } from './billing-analytics.service';
 import { CreatePlanDto } from './dto/create-plan.dto';
 import { UpdatePlanDto } from './dto/update-plan.dto';
 import { queryInt } from '../common/utils/query-int';
+
+const SUBSCRIPTION_STATUSES: readonly string[] =
+  Object.values(SubscriptionStatus);
 
 interface AuthRequest {
   user: { userId: string; tenantId: string };
@@ -96,6 +101,11 @@ export class BillingController {
     @Query('status') status?: string,
     @Query('tenantId') tenantId?: string,
   ) {
+    if (status && !SUBSCRIPTION_STATUSES.includes(status)) {
+      throw new BadRequestException(
+        `status must be one of ${SUBSCRIPTION_STATUSES.join(', ')}`,
+      );
+    }
     return this.subscriptions.list({ status, tenantId });
   }
 

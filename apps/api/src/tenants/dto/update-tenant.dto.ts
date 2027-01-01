@@ -1,10 +1,12 @@
 import {
   IsBoolean,
+  IsEmail,
   IsIn,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 /**
@@ -33,9 +35,11 @@ export class UpdateTenantDto {
   @MaxLength(120)
   readonly industry?: string | null;
 
-  // Not IsEmail: existing rows may hold '' and the edit form sends it back.
-  @IsOptional()
-  @IsString()
+  // Existing rows may hold '' and the edit form sends it back.
+  @ValidateIf(
+    (_, value) => value !== undefined && value !== null && value !== '',
+  )
+  @IsEmail()
   @MaxLength(200)
   readonly contactEmail?: string | null;
 

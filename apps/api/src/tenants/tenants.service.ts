@@ -13,6 +13,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { generateStrongPassword } from '../common/utils/password-generator';
 import { AuditService } from '../audit/audit.service';
 
+import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 @Injectable()
 export class TenantsService {
@@ -24,7 +25,7 @@ export class TenantsService {
     private readonly audit: AuditService,
   ) {}
 
-  async create(data: any) {
+  async create(data: CreateTenantDto) {
     if (!data.adminEmail) {
       throw new BadRequestException(
         'Admin email is required to provision a tenant.',
@@ -38,20 +39,21 @@ export class TenantsService {
         ? data.adminPassword
         : generateStrongPassword();
 
-    if (!data.code) {
+    let code = data.code ?? '';
+    if (!code) {
       const prefix = data.name
         .replace(/[^a-zA-Z]/g, '')
         .substring(0, 3)
         .toUpperCase()
         .padEnd(3, 'X');
       const randomNum = Math.floor(100 + Math.random() * 900);
-      data.code = `${prefix}${randomNum}`;
+      code = `${prefix}${randomNum}`;
     }
 
     let isCodeUnique = false;
     while (!isCodeUnique) {
       const existingCode = await this.prisma.tenant.findUnique({
-        where: { code: data.code },
+        where: { code },
       });
       if (!existingCode) {
         isCodeUnique = true;
@@ -62,7 +64,7 @@ export class TenantsService {
           .toUpperCase()
           .padEnd(3, 'X');
         const randomNum = Math.floor(100 + Math.random() * 900);
-        data.code = `${prefix}${randomNum}`;
+        code = `${prefix}${randomNum}`;
       }
     }
 
@@ -72,7 +74,7 @@ export class TenantsService {
       const tenant = await prisma.tenant.create({
         data: {
           name: data.name,
-          code: data.code,
+          code,
           legalName: data.legalName || data.name,
           industry: data.industry || 'Other',
           contactEmail: data.contactEmail || null,
@@ -83,6 +85,7 @@ export class TenantsService {
           subscriptionStatus: 'TRIAL',
           themeColor: data.themeColor || '#6366f1',
           isAttendanceEnabled: data.isAttendanceEnabled || false,
+          maxFieldStaff: data.maxFieldStaff ?? null,
         },
       });
 

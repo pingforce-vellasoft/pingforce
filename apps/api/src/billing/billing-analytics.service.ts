@@ -39,7 +39,7 @@ export class BillingAnalyticsService {
   async summary(): Promise<BillingSummary> {
     const [active, trial, pastDue, cancelled] = await Promise.all([
       this.countByStatus('ACTIVE'),
-      this.countByStatus('AUTHENTICATED'),
+      this.countByStatus('TRIALING'),
       this.countByStatus('PAST_DUE'),
       this.countByStatus('CANCELLED'),
     ]);

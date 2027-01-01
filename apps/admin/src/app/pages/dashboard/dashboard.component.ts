@@ -96,15 +96,18 @@ import { workspaceMenu } from './dashboard-menu';
       <mat-sidenav-container class="sidenav-container">
         <mat-sidenav #sidenav mode="side" opened class="sidenav">
           <mat-nav-list>
-            <a
-              mat-list-item
-              routerLink="/dashboard"
-              routerLinkActive="active-link"
-              [routerLinkActiveOptions]="{ exact: true }"
-            >
-              <mat-icon matListItemIcon>dashboard</mat-icon>
-              <span matListItemTitle>Overview</span>
-            </a>
+            <!-- Overview shows one workspace's data; a platform admin has none. -->
+            @if (authService.currentUser()?.roleCode !== 'SUPER_ADMIN') {
+              <a
+                mat-list-item
+                routerLink="/dashboard"
+                routerLinkActive="active-link"
+                [routerLinkActiveOptions]="{ exact: true }"
+              >
+                <mat-icon matListItemIcon>dashboard</mat-icon>
+                <span matListItemTitle>Overview</span>
+              </a>
+            }
 
             @if (authService.currentUser()?.roleCode === 'SUPER_ADMIN') {
               <mat-divider></mat-divider>

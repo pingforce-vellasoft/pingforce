@@ -9,6 +9,7 @@ import {
   MatDialogModule,
   MAT_DIALOG_DATA,
 } from '@angular/material/dialog';
+import { apiErrorText } from '../../core/services/finance.service';
 import { PlatformService } from '../../core/services/platform.service';
 import { NgClass } from '@angular/common';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
@@ -64,6 +65,9 @@ import { MatMenuModule } from '@angular/material/menu';
               <label>Max Field Staff</label>
               <input
                 type="number"
+                min="1"
+                step="1"
+                aria-label="Max field staff"
                 [(ngModel)]="data.tenant.maxFieldStaff"
                 placeholder="Unlimited if empty"
               />
@@ -552,6 +556,9 @@ export class ConfirmActionDialogComponent {
                     "
                     >{{ tenant.subscriptionStatus || 'N/A' }}</span
                   >
+                  @if (tenant.status === 'SUSPENDED') {
+                    <span class="status-badge past_due">Suspended</span>
+                  }
                   @if (tenant.status === 'PROVISIONING') {
                     <span class="status-badge provisioning"
                       >Pending Verification</span
@@ -624,19 +631,17 @@ export class ConfirmActionDialogComponent {
                     <div class="menu-item-content">
                       <mat-icon
                         [color]="
-                          tenant.subscriptionStatus === 'SUSPENDED'
-                            ? 'primary'
-                            : 'warn'
+                          tenant.status === 'SUSPENDED' ? 'primary' : 'warn'
                         "
                       >
                         {{
-                          tenant.subscriptionStatus === 'SUSPENDED'
+                          tenant.status === 'SUSPENDED'
                             ? 'check_circle'
                             : 'block'
                         }}
                       </mat-icon>
                       <span>{{
-                        tenant.subscriptionStatus === 'SUSPENDED'
+                        tenant.status === 'SUSPENDED'
                           ? 'Enable Tenant'
                           : 'Disable Tenant'
                       }}</span>
@@ -1094,14 +1099,32 @@ export class TenantsComponent implements OnInit {
   openProvisioning(tenant: any) {
     const dialogRef = this.dialog.open(ProvisioningDialogComponent, {
       width: '500px',
-      data: { tenant },
+      // A copy, so that Cancel leaves the list as it was.
+      data: { tenant: { ...tenant } },
       panelClass: 'dark-dialog',
     });
 
     dialogRef.afterClosed().subscribe((result) => {
-      if (result) {
-        this.loadTenants();
-      }
+      if (!result) return;
+      this.platformService
+        .updateTenantProvisioning(tenant.id, {
+          isAttendanceEnabled: !!result.isAttendanceEnabled,
+          maxFieldStaff: result.maxFieldStaff || null,
+        })
+        .subscribe({
+          next: () => {
+            this.snackBar.open(`Modules saved for ${tenant.name}`, 'Close', {
+              duration: 3000,
+            });
+            this.loadTenants();
+          },
+          error: (err) =>
+            this.snackBar.open(
+              apiErrorText(err, 'Could not save the modules'),
+              'Close',
+              { duration: 5000 },
+            ),
+        });
     });
   }
 
@@ -1182,7 +1205,7 @@ export class TenantsComponent implements OnInit {
   }
 
   toggleTenantStatus(tenant: any) {
-    const isSuspending = tenant.subscriptionStatus !== 'SUSPENDED';
+    const isSuspending = tenant.status !== 'SUSPENDED';
 
     if (isSuspending) {
       const dialogRef = this.dialog.open(ConfirmActionDialogComponent, {
@@ -1214,8 +1237,11 @@ export class TenantsComponent implements OnInit {
   private executeTenantStatusToggle(tenant: any, newStatus: string) {
     this.platformService
       .updateTenant(tenant.id, {
-        subscriptionStatus: newStatus,
         status: newStatus,
+        // Older suspensions also overwrote the subscription status.
+        ...(newStatus === 'ACTIVE' && tenant.subscriptionStatus === 'SUSPENDED'
+          ? { subscriptionStatus: 'TRIAL' }
+          : {}),
       })
       .subscribe({
         next: () => {
