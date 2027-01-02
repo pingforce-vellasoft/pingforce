@@ -836,9 +836,14 @@ class CheckInNotifier extends Notifier<CheckInState> {
         await _isInsideCheckInFence(session, location);
     if (!inside) {
       final zone = session.checkInGeofenceName;
+      final removed = await _isCheckInFenceRemoved(session);
       state = state.copyWith(
         isCheckingOut: false,
-        checkOutError: zone != null
+        checkOutError: removed
+            ? '"${zone ?? 'Your check-in location'}" is no longer one of your '
+                  'work locations. Ask your admin to check you out from the '
+                  'tenant portal.'
+            : zone != null
             ? 'You must be inside "$zone" (where you checked in) to check '
                   'out. If you are working off-site, ask your admin to check '
                   'you out from the tenant portal.'
@@ -909,6 +914,18 @@ class CheckInNotifier extends Notifier<CheckInState> {
       await refreshToday();
       await recheckLocation();
     }
+  }
+
+  /// Whether an admin took the check-in location away during the shift: moving
+  /// closer cannot help then.
+  Future<bool> _isCheckInFenceRemoved(ActiveSession session) async {
+    final fenceId = session.checkInGeofenceId;
+    if (fenceId == null || fenceId.isEmpty) return false;
+    final result = await sl<GeofenceRepository>().getGeofences();
+    return result.fold(
+      (_) => false,
+      (fences) => fences.every((f) => f.id != fenceId),
+    );
   }
 
   /// Re-evaluates the tenant geofences and returns whether [location] is inside
