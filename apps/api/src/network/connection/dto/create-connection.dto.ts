@@ -10,6 +10,7 @@ import {
   IsLongitude,
   IsDateString,
 } from 'class-validator';
+import { Trim } from '../../../common/decorators/trim.decorator';
 
 export const CONNECTION_NODE_TYPES = [
   'CUSTOMER',
@@ -27,6 +28,7 @@ export const CONNECTION_STATUSES = [
 ] as const;
 
 export class CreateConnectionDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   readonly connectionCode!: string;

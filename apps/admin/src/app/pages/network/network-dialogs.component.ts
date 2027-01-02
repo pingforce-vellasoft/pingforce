@@ -1,11 +1,18 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -20,6 +27,9 @@ import {
   Olte,
   TreeNode,
 } from '../../core/services/network.service';
+
+import { CustomerService } from '../../core/services/customer.service';
+import { PickOption, matchOptions } from './pick-option';
 
 /** A user who can be assigned to a connection (Employee with a login). */
 export interface AssignableUser {
@@ -170,13 +180,14 @@ export class OlteFormDialogComponent {
     const payload: Partial<Olte> = {
       name: raw.name ?? '',
       totalPorts: Number(raw.totalPorts) || 0,
-      latitude: raw.latitude !== null ? Number(raw.latitude) : undefined,
-      longitude: raw.longitude !== null ? Number(raw.longitude) : undefined,
-      address: raw.address || undefined,
-      area: raw.area || undefined,
-      village: raw.village || undefined,
-      mandal: raw.mandal || undefined,
-      district: raw.district || undefined,
+      // null clears a saved value; undefined would leave it as it was.
+      latitude: raw.latitude !== null ? Number(raw.latitude) : null,
+      longitude: raw.longitude !== null ? Number(raw.longitude) : null,
+      address: raw.address || null,
+      area: raw.area || null,
+      village: raw.village || null,
+      mandal: raw.mandal || null,
+      district: raw.district || null,
     };
     const request = this.data.olte
       ? this.networkService.updateOlte(this.data.olte.id, payload)
@@ -191,16 +202,30 @@ export class OlteFormDialogComponent {
   }
 }
 
+const MAX_CUSTOMERS = 5000;
+
+const toCustomerOption = (c: {
+  id: string;
+  customerCode: string;
+  displayName?: string | null;
+  legalName?: string | null;
+}): PickOption => ({
+  id: c.id,
+  label: `${c.customerCode} — ${c.displayName || c.legalName || ''}`,
+});
+
 // ---------------------------------------------------------------------------
-// Connection create dialog
+// Connection create/edit dialog
 // ---------------------------------------------------------------------------
 
 @Component({
   selector: 'app-connection-form-dialog',
   standalone: true,
-  imports: DIALOG_IMPORTS,
+  imports: [...DIALOG_IMPORTS, MatAutocompleteModule],
   template: `
-    <h2 mat-dialog-title>New Connection</h2>
+    <h2 mat-dialog-title>
+      {{ isEdit ? 'Edit Connection' : 'New Connection' }}
+    </h2>
     <mat-dialog-content [formGroup]="form" class="dialog-form">
       <mat-form-field appearance="outline">
         <mat-label>Connection Code</mat-label>
@@ -223,18 +248,33 @@ export class OlteFormDialogComponent {
         </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline" *ngIf="!isEdit">
-        <mat-label
-          >Parent Connection (optional — blank = direct to OLTE)</mat-label
-        >
-        <input
-          matInput
-          formControlName="parentConnectionId"
-          placeholder="Connection ID"
-        />
+        <mat-label>Parent connection</mat-label>
+        <mat-select formControlName="parentConnectionId">
+          <mat-option [value]="''"
+            >Directly on the OLTE (uses a port)</mat-option
+          >
+          <mat-option *ngFor="let p of parents()" [value]="p.id">{{
+            p.label
+          }}</mat-option>
+        </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline">
-        <mat-label>Customer ID (optional — blank = junction)</mat-label>
-        <input matInput formControlName="customerId" />
+        <mat-label>Customer (optional)</mat-label>
+        <input
+          matInput
+          formControlName="customerId"
+          placeholder="Type a name or code"
+          [matAutocomplete]="customerList"
+        />
+        <mat-autocomplete
+          #customerList="matAutocomplete"
+          [displayWith]="customerLabel"
+        >
+          <mat-option *ngFor="let c of customerMatches()" [value]="c.id">{{
+            c.label
+          }}</mat-option>
+        </mat-autocomplete>
+        <mat-error>Choose a customer from the list, or clear it</mat-error>
       </mat-form-field>
       <div class="row">
         <mat-form-field appearance="outline">
@@ -331,13 +371,14 @@ export class OlteFormDialogComponent {
       .hint {
         margin: -8px 0 12px;
         font-size: 12px;
-        color: #666;
+        color: var(--text-secondary);
       }
     `,
   ],
 })
 export class ConnectionFormDialogComponent {
   private fb = inject(FormBuilder);
+  private customerService = inject(CustomerService);
   private networkService = inject(NetworkService);
   readonly dialogRef = inject(MatDialogRef<ConnectionFormDialogComponent>);
   readonly data: {
@@ -357,11 +398,26 @@ export class ConnectionFormDialogComponent {
 
   private readonly c = this.data.connection;
 
+  readonly parents = signal<PickOption[]>([]);
+  private readonly customers = signal<PickOption[]>(this.currentCustomer());
+  private readonly customerText = signal('');
+  readonly customerMatches = computed(() =>
+    matchOptions(this.customers(), this.customerText()),
+  );
+  readonly customerLabel = (id: string | null): string =>
+    this.customers().find((c) => c.id === id)?.label ?? id ?? '';
+
   readonly form = this.fb.group({
     connectionCode: [this.c?.connectionCode ?? '', Validators.required],
     olteId: [this.c?.olteId ?? this.data.olteId ?? '', Validators.required],
     parentConnectionId: [this.data.parentConnectionId ?? ''],
-    customerId: [this.c?.customerId ?? ''],
+    customerId: [
+      this.c?.customerId ?? '',
+      (control: AbstractControl): ValidationErrors | null =>
+        !control.value || this.customers().some((c) => c.id === control.value)
+          ? null
+          : { unknownCustomer: true },
+    ],
     nodeType: [this.c?.nodeType ?? 'CUSTOMER'],
     status: [this.c?.status ?? 'PENDING_INSTALLATION'],
     latitude: [this.c?.latitude ?? (null as number | null)],
@@ -376,7 +432,49 @@ export class ConnectionFormDialogComponent {
     if (this.isEdit) {
       this.form.controls.connectionCode.disable();
       this.form.controls.olteId.disable();
+    } else {
+      this.loadParents(this.form.controls.olteId.value);
+      this.form.controls.olteId.valueChanges.subscribe((olteId) => {
+        this.form.controls.parentConnectionId.setValue('');
+        this.loadParents(olteId);
+      });
     }
+    this.form.controls.customerId.valueChanges.subscribe((value) =>
+      // A picked value is an id: then offer the whole list again.
+      this.customerText.set(
+        this.customers().some((c) => c.id === value) ? '' : (value ?? ''),
+      ),
+    );
+    this.customerService.findAll(0, MAX_CUSTOMERS).subscribe({
+      next: (list) => {
+        const current = this.currentCustomer().filter(
+          (c) => !list.some((l) => l.id === c.id),
+        );
+        this.customers.set([...current, ...list.map(toCustomerOption)]);
+        this.form.controls.customerId.updateValueAndValidity();
+      },
+      error: () => {
+        this.error.set('Could not load the customers');
+      },
+    });
+  }
+
+  private loadParents(olteId: string | null): void {
+    this.parents.set([]);
+    if (!olteId) return;
+    this.networkService.getTree(olteId).subscribe({
+      next: (tree) => {
+        if (this.form.controls.olteId.value === olteId) {
+          this.parents.set(parentOptions(tree.tree, ''));
+        }
+      },
+      error: () => this.error.set('Could not load the OLTE tree'),
+    });
+  }
+
+  private currentCustomer(): PickOption[] {
+    const customer = this.data.connection?.customer;
+    return customer ? [toCustomerOption(customer)] : [];
   }
 
   /** Keep a current assignee selectable even if they are not in the page. */
@@ -422,7 +520,7 @@ export class ConnectionFormDialogComponent {
 
   /**
    * Metadata only (PATCH). Topology moves go through the Move dialog.
-   * Clearing customer or assignee sends null so the API unlinks it.
+   * A cleared field is sent as null, so the API empties it.
    */
   private saveEdit(
     id: string,
@@ -433,12 +531,12 @@ export class ConnectionFormDialogComponent {
         customerId: raw.customerId || null,
         nodeType: raw.nodeType ?? undefined,
         status: raw.status ?? undefined,
-        latitude: raw.latitude !== null ? Number(raw.latitude) : undefined,
-        longitude: raw.longitude !== null ? Number(raw.longitude) : undefined,
-        connectionType: raw.connectionType || undefined,
-        cableType: raw.cableType || undefined,
+        latitude: raw.latitude !== null ? Number(raw.latitude) : null,
+        longitude: raw.longitude !== null ? Number(raw.longitude) : null,
+        connectionType: raw.connectionType || null,
+        cableType: raw.cableType || null,
         assignedEmployeeId: raw.assignedEmployeeId || null,
-        remarks: raw.remarks || undefined,
+        remarks: raw.remarks || null,
       })
       .subscribe({
         next: (conn) => this.dialogRef.close(conn),
@@ -681,7 +779,7 @@ export class MoveConnectionDialogComponent {
         max-height: 160px;
         overflow-y: auto;
         font-size: 13px;
-        color: #555;
+        color: var(--text-secondary);
       }
     `,
   ],

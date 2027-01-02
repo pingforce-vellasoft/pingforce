@@ -35,7 +35,7 @@ describe('ConnectionService', () => {
   let prisma: {
     olte: { findFirst: jest.Mock };
     customer: { findFirst: jest.Mock };
-    user: { findFirst: jest.Mock };
+    user: { findFirst: jest.Mock; findMany: jest.Mock };
     networkConnection: {
       create: jest.Mock;
       update: jest.Mock;
@@ -73,7 +73,10 @@ describe('ConnectionService', () => {
     prisma = {
       olte: { findFirst: jest.fn().mockResolvedValue(OLTE) },
       customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
-      user: { findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }) },
+      user: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       networkConnection: {
         create: jest.fn().mockResolvedValue({ id: 'new-1' }),
         update: jest.fn(async ({ where, data }) => ({
@@ -350,6 +353,79 @@ describe('ConnectionService', () => {
       }),
     });
     expect(topology.recalcUsedPorts).toHaveBeenCalled();
+  });
+
+  describe('bringing a disconnected connection back', () => {
+    beforeEach(() => {
+      topology.getNode.mockResolvedValue(
+        node({ id: 'c1', status: 'DISCONNECTED' }),
+      );
+      prisma.olte.findFirst.mockResolvedValue({ ...OLTE, usedPorts: 8 });
+    });
+
+    it('refuses reconnect and a status edit on a full OLTE', async () => {
+      await expect(service.reconnect(TENANT, 'c1', USER)).rejects.toThrow(
+        'no available ports',
+      );
+      await expect(
+        service.update(TENANT, 'c1', USER, { status: 'ACTIVE' }),
+      ).rejects.toThrow('no available ports');
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('allows a child node on a full OLTE (it takes no port)', async () => {
+      topology.getNode.mockResolvedValue(
+        node({ id: 'c1', status: 'DISCONNECTED', parentConnectionId: 'p' }),
+      );
+      await expect(
+        service.reconnect(TENANT, 'c1', USER),
+      ).resolves.toMatchObject({ status: 'ACTIVE' });
+    });
+
+    it('refuses when the OLTE was deleted', async () => {
+      prisma.olte.findFirst.mockResolvedValue(null);
+      await expect(service.reconnect(TENANT, 'c1', USER)).rejects.toThrow(
+        'was deleted',
+      );
+    });
+
+    it('writes nothing when it is already disconnected', async () => {
+      await service.disconnect(TENANT, 'c1', USER);
+      expect(prisma.connectionHistory.create).not.toHaveBeenCalled();
+    });
+  });
+
+  it('records the junction and every moved child of a split', async () => {
+    prisma.networkConnection.findMany.mockResolvedValue([{ id: 'a' }]);
+    prisma.networkConnection.findFirst.mockResolvedValue({ id: 'new-1' });
+    await service.split(TENANT, 'c1', USER, {
+      junctionCode: 'J-1',
+      childConnectionIds: ['a'],
+    });
+    expect(
+      prisma.connectionHistory.create.mock.calls.map(([{ data }]) => [
+        data.connectionId,
+        data.action,
+      ]),
+    ).toEqual([
+      ['new-1', 'CREATED'],
+      ['a', 'MOVED'],
+      ['c1', 'SPLIT'],
+    ]);
+  });
+
+  it('names who made each change', async () => {
+    prisma.connectionHistory.findMany.mockResolvedValue([
+      { id: 'h1', performedBy: 'u1' },
+      { id: 'h2', performedBy: 'gone' },
+    ]);
+    prisma.user.findMany.mockResolvedValue([
+      { id: 'u1', email: 'a@b.test', employee: null },
+    ]);
+    await expect(service.getHistory(TENANT, 'c1')).resolves.toEqual([
+      expect.objectContaining({ id: 'h1', performedByName: 'a@b.test' }),
+      expect.objectContaining({ id: 'h2', performedByName: null }),
+    ]);
   });
 
   it('caps history pages at 200', async () => {
