@@ -7,10 +7,12 @@ import {
   IsString,
   Min,
 } from 'class-validator';
+import { Trim } from '../../../common/decorators/trim.decorator';
 
 export const BILLING_CYCLES = ['MONTHLY', 'QUARTERLY', 'ANNUAL'] as const;
 
 export class CreateServicePlanDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   readonly name!: string;
@@ -41,6 +43,7 @@ export class CreateServicePlanDto {
 }
 
 export class UpdateServicePlanDto {
+  @Trim()
   @IsOptional()
   @IsString()
   @IsNotEmpty()

@@ -6,12 +6,15 @@ import {
   IsObject,
   IsUUID,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class CreateCustomerDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   customerCode!: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   legalName!: string;

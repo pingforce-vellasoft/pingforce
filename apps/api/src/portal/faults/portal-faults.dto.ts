@@ -10,13 +10,16 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class PortalCreateFaultDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
   readonly title!: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(4000)
@@ -29,6 +32,7 @@ export class PortalCreateFaultDto {
 }
 
 export class PortalFaultCommentDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(2000)

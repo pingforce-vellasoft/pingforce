@@ -7,8 +7,10 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class CreatePipelineStageDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(60)
@@ -16,6 +18,7 @@ export class CreatePipelineStageDto {
 }
 
 export class RenamePipelineStageDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(60)

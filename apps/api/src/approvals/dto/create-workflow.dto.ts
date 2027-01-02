@@ -14,6 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class WorkflowConditionDto {
   @IsString()
@@ -33,6 +34,7 @@ export class WorkflowStageDto {
   @Min(1)
   readonly stageNumber!: number;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(120)
@@ -68,12 +70,14 @@ export class WorkflowStageDto {
 }
 
 export class CreateWorkflowDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @Matches(/^[A-Z0-9_-]+$/)
   @MaxLength(60)
   readonly code!: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(160)
@@ -107,6 +111,7 @@ export class CreateWorkflowDto {
 }
 
 export class UpdateWorkflowDto {
+  @Trim()
   @IsOptional()
   @IsString()
   @IsNotEmpty()

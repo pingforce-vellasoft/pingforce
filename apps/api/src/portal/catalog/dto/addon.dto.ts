@@ -7,6 +7,7 @@ import {
   IsString,
   Min,
 } from 'class-validator';
+import { Trim } from '../../../common/decorators/trim.decorator';
 
 export const ADDON_BILLING_CYCLES = [
   'MONTHLY',
@@ -16,6 +17,7 @@ export const ADDON_BILLING_CYCLES = [
 ] as const;
 
 export class CreateAddOnDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   readonly name!: string;
@@ -42,6 +44,7 @@ export class CreateAddOnDto {
 }
 
 export class UpdateAddOnDto {
+  @Trim()
   @IsOptional()
   @IsString()
   @IsNotEmpty()

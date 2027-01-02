@@ -8,18 +8,22 @@ import {
   IsBoolean,
 } from 'class-validator';
 import { FaultPriority } from '@pingforce-monorepo/shared';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class CreateFaultDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(50)
   faultNumber!: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
   title!: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(5000)

@@ -1,12 +1,15 @@
 import { IsNotEmpty, IsString, IsOptional, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class OnboardingTenantDto {
+  @Trim()
   @ApiProperty({ description: 'First name of the user' })
   @IsString()
   @IsNotEmpty()
   firstName!: string;
 
+  @Trim()
   @ApiProperty({ description: 'Last name of the user' })
   @IsString()
   @IsNotEmpty()
@@ -17,6 +20,7 @@ export class OnboardingTenantDto {
   @IsNotEmpty()
   phone!: string;
 
+  @Trim()
   @ApiProperty({ description: 'The official name of the company/tenant' })
   @IsString()
   @IsNotEmpty()

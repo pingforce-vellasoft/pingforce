@@ -10,12 +10,14 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 const hasText = (_: unknown, value: unknown): boolean =>
   value !== undefined && value !== null && value !== '';
 
 /** What a Super Admin sends to open a workspace. Blank optional fields pass. */
 export class CreateTenantDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)

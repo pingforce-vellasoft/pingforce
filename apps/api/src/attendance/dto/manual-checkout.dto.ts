@@ -1,4 +1,5 @@
 import { IsString, IsNotEmpty, IsDateString } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class ManualCheckoutDto {
   @IsString()
@@ -9,6 +10,7 @@ export class ManualCheckoutDto {
   @IsNotEmpty()
   checkoutTime!: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   reason!: string;

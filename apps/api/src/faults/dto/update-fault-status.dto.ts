@@ -8,6 +8,7 @@ import {
 } from 'class-validator';
 import { FaultState } from '../domain/fault-state';
 import { NOTE_REQUIRED_STATES } from '../domain/fault-state';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 /**
  * Fault statuses accepted on the wire. Kept as an alias of the state-machine
@@ -20,6 +21,7 @@ export class UpdateFaultStatusDto {
   @IsEnum(FaultState)
   status!: FaultState;
 
+  @Trim()
   @ValidateIf(
     (dto: UpdateFaultStatusDto) =>
       dto.notes !== undefined || NOTE_REQUIRED_STATES.includes(dto.status),

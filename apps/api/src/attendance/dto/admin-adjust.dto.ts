@@ -6,6 +6,7 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 /** Adjusts the punch times on a single attendance session. */
 export class AdjustSessionTimesDto {
@@ -22,6 +23,7 @@ export class AdjustSessionTimesDto {
   readonly punchOut?: string;
 
   /** Required — every adjustment is auditable and must say why. */
+  @Trim()
   @IsNotEmpty()
   @IsString()
   @MaxLength(500)
@@ -46,6 +48,7 @@ export class OverrideDayStatusDto {
   @IsIn(OVERRIDABLE_STATUSES)
   readonly status!: (typeof OVERRIDABLE_STATUSES)[number];
 
+  @Trim()
   @IsNotEmpty()
   @IsString()
   @MaxLength(500)

@@ -84,6 +84,17 @@ for (const role of ['admin', 'employee'] as const) {
     const profile = await me.json();
     expect(profile.roleCode).toBeTruthy();
   });
+
+  // The admin has no employee record, so the name comes from the account.
+  test(`N-AUTH-06 home summary loads for a signed-in ${role}`, async ({
+    request,
+    accounts,
+  }) => {
+    const summary = await request.get('/api/v1/dashboard/summary', {
+      headers: bearer(accounts[role]),
+    });
+    expect(summary.status(), await summary.text()).toBe(200);
+  });
 }
 
 for (const path of [
