@@ -81,12 +81,22 @@ export class NetworkMapService {
       where: { ...olteWhere, ...geoFilter },
       take: MAP_NODE_CAP,
     });
+    // Not `oltes`: an OLTE without a location (or outside the box) is not
+    // drawn, but its connections still are.
+    const matchingOltes = locationFiltered
+      ? await this.prisma.olte.findMany({
+          where: olteWhere,
+          select: { id: true },
+        })
+      : [];
 
     const connections = await this.prisma.networkConnection.findMany({
       where: {
         tenantId,
         deletedAt: null,
-        ...(locationFiltered ? { olteId: { in: oltes.map((o) => o.id) } } : {}),
+        ...(locationFiltered
+          ? { olteId: { in: matchingOltes.map((o) => o.id) } }
+          : {}),
         ...(query.status ? { status: query.status } : {}),
         ...geoFilter,
       },
@@ -99,7 +109,11 @@ export class NetworkMapService {
       take: MAP_NODE_CAP + 1,
     });
 
-    return this.toFeatureCollection(oltes, connections);
+    return this.toFeatureCollection(
+      oltes,
+      connections,
+      await this.nearestLocatedParents(tenantId, connections),
+    );
   }
 
   /**
@@ -142,8 +156,57 @@ export class NetworkMapService {
     return this.toFeatureCollection(
       oltes,
       connections,
+      await this.nearestLocatedParents(tenantId, connections),
       new Set(assigned.map((a) => a.id)),
     );
+  }
+
+  /**
+   * A junction added by a split has no location until someone sets one. The
+   * line of a node below it then starts at the nearest ancestor that has a
+   * location, not straight at the OLTE.
+   */
+  private async nearestLocatedParents(
+    tenantId: string,
+    connections: readonly {
+      id: string;
+      path: string;
+      parentConnection: {
+        latitude: number | null;
+        longitude: number | null;
+      } | null;
+    }[],
+  ): Promise<Map<string, { lat: number; lng: number }>> {
+    const result = new Map<string, { lat: number; lng: number }>();
+    const open = connections.filter(
+      (c) =>
+        c.parentConnection !== null &&
+        (c.parentConnection.latitude === null ||
+          c.parentConnection.longitude === null),
+    );
+    if (open.length === 0) return result;
+
+    const ancestorsOf = (path: string): string[] =>
+      path.split('.').slice(0, -1).reverse();
+    const located = await this.prisma.networkConnection.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        id: { in: [...new Set(open.flatMap((c) => ancestorsOf(c.path)))] },
+        latitude: { not: null },
+        longitude: { not: null },
+      },
+      select: { id: true, latitude: true, longitude: true },
+    });
+    const byId = new Map(located.map((n) => [n.id, n]));
+    for (const c of open) {
+      const id = ancestorsOf(c.path).find((a) => byId.has(a));
+      const node = id ? byId.get(id) : undefined;
+      if (node && node.latitude !== null && node.longitude !== null) {
+        result.set(c.id, { lat: node.latitude, lng: node.longitude });
+      }
+    }
+    return result;
   }
 
   private toFeatureCollection(
@@ -176,6 +239,7 @@ export class NetworkMapService {
         olteId: string;
       } | null;
     }[],
+    nearestParents: ReadonlyMap<string, { lat: number; lng: number }>,
     assignedIds?: Set<string>,
   ): unknown {
     const truncated = connections.length > MAP_NODE_CAP;
@@ -187,6 +251,7 @@ export class NetworkMapService {
     const features: unknown[] = [];
 
     for (const olte of oltes) {
+      if (olte.latitude === null || olte.longitude === null) continue;
       features.push({
         type: 'Feature',
         geometry: {
@@ -235,7 +300,8 @@ export class NetworkMapService {
       const from =
         parent && parent.latitude !== null && parent.longitude !== null
           ? { lat: parent.latitude, lng: parent.longitude }
-          : this.olteCoords(olteById.get(conn.olteId));
+          : (nearestParents.get(conn.id) ??
+            this.olteCoords(olteById.get(conn.olteId)));
       if (from) {
         features.push({
           type: 'Feature',

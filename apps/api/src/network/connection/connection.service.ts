@@ -97,6 +97,25 @@ export class ConnectionService {
     }
   }
 
+  /**
+   * A DISCONNECTED node holds no port, so bringing it back needs its OLTE to
+   * still exist and, for a root node, to have a free port.
+   */
+  private async assertCanGoLive(
+    tenantId: string,
+    node: { olteId: string; parentConnectionId: string | null },
+  ): Promise<void> {
+    const olte = await this.prisma.olte.findFirst({
+      where: { id: node.olteId, tenantId, deletedAt: null },
+    });
+    if (!olte) {
+      throw new BadRequestException(
+        'The OLTE of this connection was deleted. Move the connection to another OLTE first.',
+      );
+    }
+    if (node.parentConnectionId === null) this.assertPortAvailable(olte);
+  }
+
   private async writeHistory(
     tx: Tx,
     tenantId: string,
@@ -306,6 +325,9 @@ export class ConnectionService {
     await this.assertReferences(tenantId, dto);
     const statusChanged =
       dto.status !== undefined && dto.status !== existing.status;
+    if (statusChanged && existing.status === 'DISCONNECTED') {
+      await this.assertCanGoLive(tenantId, existing);
+    }
     const { installationDate, ...rest } = dto;
     const updated = await this.prisma.$transaction(async (tx) => {
       const connection = await tx.networkConnection.update({
@@ -462,6 +484,13 @@ export class ConnectionService {
           where: { id_tenantId: { id: junction.id, tenantId } },
           data: { path: junctionNode.path },
         });
+        await this.writeHistory(tx, tenantId, currentUser.userId, {
+          connectionId: junction.id,
+          action: 'CREATED',
+          newParent: id,
+          newOlte: node.olteId,
+          newStatus: 'ACTIVE',
+        });
         for (const childId of dto.childConnectionIds) {
           const child = await this.topology.getNodeTx(tx, tenantId, childId);
           await this.topology.reparentSubtree(
@@ -471,6 +500,14 @@ export class ConnectionService {
             junctionNode,
             node.olteId,
           );
+          await this.writeHistory(tx, tenantId, currentUser.userId, {
+            connectionId: childId,
+            action: 'MOVED',
+            previousParent: id,
+            newParent: junction.id,
+            previousOlte: node.olteId,
+            newOlte: node.olteId,
+          });
         }
         await this.writeHistory(tx, tenantId, currentUser.userId, {
           connectionId: id,
@@ -530,6 +567,14 @@ export class ConnectionService {
           target,
           target.olteId,
         );
+        await this.writeHistory(tx, tenantId, currentUser.userId, {
+          connectionId: child.id,
+          action: 'MOVED',
+          previousParent: id,
+          newParent: target.id,
+          previousOlte: source.olteId,
+          newOlte: target.olteId,
+        });
       }
       await tx.networkConnection.update({
         where: { id_tenantId: { id, tenantId } },
@@ -589,6 +634,11 @@ export class ConnectionService {
   ): Promise<unknown> {
     const node = await this.topology.getNode(tenantId, id);
     const impact = await this.topology.getImpact(tenantId, id);
+    // Pressed twice: nothing changes, so nothing is added to the history.
+    if (node.status === status) return { id, status, impact };
+    if (node.status === 'DISCONNECTED') {
+      await this.assertCanGoLive(tenantId, node);
+    }
     await this.prisma.$transaction(async (tx) => {
       await tx.networkConnection.update({
         where: { id_tenantId: { id, tenantId } },
@@ -625,11 +675,34 @@ export class ConnectionService {
     take?: number,
   ): Promise<unknown[]> {
     await this.topology.getNodeIncludingArchived(tenantId, id);
-    return this.prisma.connectionHistory.findMany({
+    const entries = await this.prisma.connectionHistory.findMany({
       where: { tenantId, connectionId: id },
       orderBy: { performedAt: 'desc' },
       skip: skip ?? 0,
       take: Math.min(take ?? 50, 200),
     });
+    const users = await this.prisma.user.findMany({
+      where: {
+        tenantId,
+        id: { in: [...new Set(entries.map((e) => e.performedBy))] },
+      },
+      select: {
+        id: true,
+        email: true,
+        employee: { select: { firstName: true, lastName: true } },
+      },
+    });
+    const names = new Map(
+      users.map((u) => [
+        u.id,
+        u.employee
+          ? `${u.employee.firstName} ${u.employee.lastName ?? ''}`.trim()
+          : u.email,
+      ]),
+    );
+    return entries.map((e) => ({
+      ...e,
+      performedByName: names.get(e.performedBy) ?? null,
+    }));
   }
 }

@@ -23,6 +23,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import * as L from 'leaflet';
 import {
+  ConnectionHistoryEntry,
   NetworkConnection,
   NetworkFilters,
   NetworkGeoJson,
@@ -37,6 +38,8 @@ import {
   NODE_STATUS_COLORS,
 } from './network-tree-node.component';
 import { buildTileLayer } from './map-tile-providers';
+import { historyLabel } from './history-label';
+import { ConfirmDialogComponent } from '../../core/components/confirm-dialog.component';
 import { clusterPoints, coordKey } from './map-clustering';
 import {
   AssignableUser,
@@ -180,7 +183,7 @@ const JUNCTION_COLOR = '#6a1b9a';
             <mat-option [value]="''">All OLTEs</mat-option>
             <mat-option *ngFor="let olte of visibleOltes()" [value]="olte.id">
               {{ olte.code }} — {{ olte.name }} ({{ olte.usedPorts }}/{{
-                olte.totalPorts
+                olte.totalPorts || 'unlimited'
               }})
             </mat-option>
           </mat-select>
@@ -296,8 +299,22 @@ const JUNCTION_COLOR = '#6a1b9a';
               <strong>{{ t.olte.code }}</strong> — {{ t.olte.name }}
               <span class="muted">
                 {{ t.totalConnections }} connection(s), ports
-                {{ t.olte.usedPorts }}/{{ t.olte.totalPorts }}
+                {{ t.olte.usedPorts }}/{{ t.olte.totalPorts || 'unlimited' }}
               </span>
+              @if (auth.can('NETWORK:OLTE_MANAGE')) {
+                <span class="tree-actions">
+                  <button mat-stroked-button (click)="editSelectedOlte()">
+                    <mat-icon>edit</mat-icon> Edit OLTE
+                  </button>
+                  <button
+                    mat-stroked-button
+                    color="warn"
+                    (click)="confirmDeleteOlte(t.olte)"
+                  >
+                    <mat-icon>delete</mat-icon> Delete OLTE
+                  </button>
+                </span>
+              }
             </div>
             <app-network-tree-node
               *ngFor="let root of t.tree"
@@ -374,6 +391,12 @@ const JUNCTION_COLOR = '#6a1b9a';
               <span class="label">Remarks</span>
               <span>{{ conn.remarks }}</span>
             </div>
+            <p
+              class="muted"
+              *ngIf="conn.latitude == null || conn.longitude == null"
+            >
+              No location set, so it is not shown on the map. Add one with Edit.
+            </p>
             <div class="detail-children" *ngIf="conn.childConnections?.length">
               <span class="label">Children</span>
               <div
@@ -441,7 +464,28 @@ const JUNCTION_COLOR = '#6a1b9a';
                 <mat-icon>link</mat-icon> Reconnect
               </button>
             }
+            @if (auth.can('NETWORK:READ')) {
+              <button mat-stroked-button (click)="toggleHistory(conn.id)">
+                <mat-icon>history</mat-icon>
+                {{ history() ? 'Hide history' : 'History' }}
+              </button>
+            }
           </div>
+          @if (history(); as entries) {
+            <div class="history">
+              @for (entry of entries; track entry.id) {
+                <div class="history-entry">
+                  <div>{{ historyLabel(entry) }}</div>
+                  <div class="muted">
+                    {{ entry.performedAt | date: 'd MMM y, h:mm a' }} by
+                    {{ entry.performedByName || 'a former user' }}
+                  </div>
+                </div>
+              } @empty {
+                <p class="muted">No changes recorded.</p>
+              }
+            </div>
+          }
         </mat-card>
       </div>
     </div>
@@ -478,7 +522,7 @@ const JUNCTION_COLOR = '#6a1b9a';
       }
       .page-subtitle {
         margin: 2px 0 0;
-        color: #777;
+        color: var(--text-secondary);
         font-size: 13px;
       }
       .header-actions {
@@ -491,7 +535,8 @@ const JUNCTION_COLOR = '#6a1b9a';
         flex-wrap: wrap;
       }
       .stat-tile {
-        background: #f5f5f5;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
         border-radius: 10px;
         padding: 10px 18px;
         display: flex;
@@ -512,7 +557,7 @@ const JUNCTION_COLOR = '#6a1b9a';
         border-left-color: #c62828;
       }
       .stat-tile.dark {
-        border-left-color: #212121;
+        border-left-color: #64748b;
       }
       .stat-tile.blue {
         border-left-color: #1565c0;
@@ -523,7 +568,7 @@ const JUNCTION_COLOR = '#6a1b9a';
       }
       .stat-label {
         font-size: 12px;
-        color: #777;
+        color: var(--text-secondary);
       }
       .toolbar {
         display: flex;
@@ -607,7 +652,21 @@ const JUNCTION_COLOR = '#6a1b9a';
         overflow-y: auto;
         max-height: 560px;
       }
+      .tree-actions {
+        display: flex;
+        gap: 8px;
+        margin-left: auto;
+      }
+      .history {
+        margin-top: 12px;
+        font-size: 13px;
+      }
+      .history-entry {
+        padding: 5px 0;
+        border-bottom: 1px solid var(--border-subtle);
+      }
       .tree-header {
+        flex-wrap: wrap;
         display: flex;
         align-items: center;
         gap: 8px;
@@ -632,11 +691,11 @@ const JUNCTION_COLOR = '#6a1b9a';
         justify-content: space-between;
         gap: 10px;
         padding: 5px 0;
-        border-bottom: 1px solid #f0f0f0;
+        border-bottom: 1px solid var(--border-subtle);
         font-size: 13px;
       }
       .detail-row .label {
-        color: #888;
+        color: var(--text-secondary);
         flex-shrink: 0;
       }
       .status-chip {
@@ -651,7 +710,7 @@ const JUNCTION_COLOR = '#6a1b9a';
       }
       .child-link {
         cursor: pointer;
-        color: #1565c0;
+        color: #60a5fa;
         font-size: 13px;
         padding: 3px 0;
       }
@@ -682,13 +741,13 @@ const JUNCTION_COLOR = '#6a1b9a';
         font-size: 13px;
       }
       .search-result-row:hover {
-        background: rgba(0, 0, 0, 0.05);
+        background: rgba(148, 163, 184, 0.15);
       }
       .search-result-row .code {
         font-weight: 600;
       }
       .muted {
-        color: #999;
+        color: var(--text-secondary);
         font-size: 12px;
       }
       .no-results {
@@ -740,6 +799,9 @@ export class NetworkMapComponent implements AfterViewInit, OnDestroy {
   readonly stats = signal<NetworkStats | null>(null);
   readonly tree = signal<OlteTree | null>(null);
   readonly selected = signal<NetworkConnection | null>(null);
+  /** Change history of the open connection; null while it is closed. */
+  readonly history = signal<ConnectionHistoryEntry[] | null>(null);
+  readonly historyLabel = historyLabel;
   /** Employees with a login, for assignment (assignedEmployeeId = userId). */
   readonly assignableUsers = signal<AssignableUser[]>([]);
   readonly selectedOlteId = signal<string>('');
@@ -759,6 +821,8 @@ export class NetworkMapComponent implements AfterViewInit, OnDestroy {
   private tileLayer: L.TileLayer | null = null;
   /** Last map payload; redrawn on zoom so clusters regroup. */
   private lastGeo: NetworkGeoJson | null = null;
+  /** Centre here after the next load, instead of fitting every node. */
+  private focusPoint: [number, number] | null = null;
 
   ngAfterViewInit(): void {
     this.map = L.map(this.mapContainer.nativeElement, {
@@ -868,7 +932,10 @@ export class NetworkMapComponent implements AfterViewInit, OnDestroy {
         bounds.push([lat, lng]);
       }
     }
-    if (bounds.length > 0) {
+    if (this.focusPoint) {
+      this.map.setView(this.focusPoint, 17);
+      this.focusPoint = null;
+    } else if (bounds.length > 0) {
       // fitBounds may not change the zoom, so draw explicitly as well.
       this.map.fitBounds(L.latLngBounds(bounds).pad(0.2));
     }
@@ -1045,7 +1112,10 @@ export class NetworkMapComponent implements AfterViewInit, OnDestroy {
 
   loadConnection(id: string): void {
     this.networkService.getConnection(id).subscribe({
-      next: (conn) => this.selected.set(conn),
+      next: (conn) => {
+        this.history.set(null);
+        this.selected.set(conn);
+      },
       error: (err) => this.toastError(err, 'Failed to load connection'),
     });
   }
@@ -1053,10 +1123,65 @@ export class NetworkMapComponent implements AfterViewInit, OnDestroy {
   focusConnection(conn: NetworkConnection): void {
     this.searchResults.set(null);
     this.loadConnection(conn.id);
-    if (conn.latitude && conn.longitude && this.map) {
-      this.viewMode.set('map');
-      this.map.setView([conn.latitude, conn.longitude], 17);
+    if (conn.latitude == null || conn.longitude == null || !this.map) return;
+    this.setViewMode('map');
+    // A result may belong to another OLTE than the one being shown.
+    this.focusPoint = [conn.latitude, conn.longitude];
+    if (conn.olteId && conn.olteId !== this.selectedOlteId()) {
+      this.selectedArea.set('');
+      this.selectedDistrict.set('');
+      this.selectOlte(conn.olteId);
+    } else {
+      this.refreshMap();
     }
+  }
+
+  toggleHistory(id: string): void {
+    if (this.history()) {
+      this.history.set(null);
+      return;
+    }
+    this.networkService.getHistory(id).subscribe({
+      next: (entries) => {
+        if (this.selected()?.id === id) this.history.set(entries);
+      },
+      error: (err) => this.toastError(err, 'Failed to load history'),
+    });
+  }
+
+  editSelectedOlte(): void {
+    const olte = this.oltes().find((o) => o.id === this.selectedOlteId());
+    if (olte) this.openOlteDialog(olte);
+  }
+
+  confirmDeleteOlte(olte: Olte): void {
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        data: {
+          title: 'Delete OLTE',
+          message: 'Delete',
+          emphasis: olte.code,
+          messageSuffix: '?',
+          subMessage:
+            'Only possible when no live connection is attached to it.',
+          confirmText: 'Delete',
+          color: 'warn',
+        },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.networkService.archiveOlte(olte.id).subscribe({
+          next: () => {
+            this.snackBar.open('OLTE deleted', 'OK', { duration: 2500 });
+            this.selected.set(null);
+            this.tree.set(null);
+            this.selectedOlteId.set('');
+            this.loadAll();
+          },
+          error: (err) => this.toastError(err, 'Delete failed'),
+        });
+      });
   }
 
   openTreeNode(node: TreeNode): void {
@@ -1071,6 +1196,7 @@ export class NetworkMapComponent implements AfterViewInit, OnDestroy {
         if (saved) {
           this.snackBar.open('OLTE saved', 'OK', { duration: 2500 });
           this.loadAll();
+          if (olte) this.selectOlte(olte.id);
         }
       });
   }

@@ -144,6 +144,7 @@ export interface ConnectionHistoryEntry {
   previousStatus?: string | null;
   newStatus?: string | null;
   performedBy: string;
+  performedByName?: string | null;
   performedAt: string;
   details?: Record<string, unknown> | null;
 }

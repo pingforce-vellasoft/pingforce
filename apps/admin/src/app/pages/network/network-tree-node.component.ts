@@ -64,10 +64,11 @@ export const NODE_STATUS_COLORS: Record<string, string> = {
         cursor: pointer;
       }
       .node-row:hover {
-        background: rgba(0, 0, 0, 0.05);
+        background: rgba(148, 163, 184, 0.15);
       }
       .expand-btn {
         border: none;
+        color: inherit;
         background: transparent;
         cursor: pointer;
         padding: 0;
@@ -88,7 +89,7 @@ export const NODE_STATUS_COLORS: Record<string, string> = {
         font-size: 18px;
         width: 18px;
         height: 18px;
-        color: #607d8b;
+        color: var(--text-secondary);
       }
       .node-code {
         font-weight: 600;
@@ -96,16 +97,16 @@ export const NODE_STATUS_COLORS: Record<string, string> = {
       }
       .node-name {
         font-size: 13px;
-        color: #555;
+        color: var(--text-secondary);
       }
       .node-status {
         font-size: 11px;
-        color: #888;
+        color: var(--text-secondary);
         margin-left: auto;
       }
       .child-count {
         font-size: 11px;
-        color: #999;
+        color: var(--text-secondary);
       }
       .children {
         margin-left: 22px;

@@ -9,14 +9,17 @@ import {
   IsLatitude,
   IsLongitude,
 } from 'class-validator';
+import { Trim } from '../../../common/decorators/trim.decorator';
 
 export const OLTE_STATUSES = ['ACTIVE', 'MAINTENANCE', 'ARCHIVED'] as const;
 
 export class CreateOlteDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   readonly code!: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   readonly name!: string;
