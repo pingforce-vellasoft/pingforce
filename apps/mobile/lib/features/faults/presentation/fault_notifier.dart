@@ -21,6 +21,7 @@ class FaultNotifier extends Notifier<FaultState> {
   @override
   FaultState build() {
     ref.watch(sessionEpochProvider);
+    reloadAfterSync(ref, {SyncItemModule.faults}, _reloadSynced);
     return const FaultState(isLoading: true);
   }
 
@@ -41,6 +42,13 @@ class FaultNotifier extends Notifier<FaultState> {
     state = state.copyWith(isRefreshing: true);
     await load();
     state = state.copyWith(isRefreshing: false);
+  }
+
+  /// Work sent from the queue changes the list and the fault on screen.
+  Future<void> _reloadSynced() async {
+    final open = state.selectedFault?.summary.id;
+    await load();
+    if (open != null) await loadDetail(open);
   }
 
   void onSearchChanged(String q) {

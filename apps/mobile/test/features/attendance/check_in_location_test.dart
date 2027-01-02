@@ -78,10 +78,11 @@ class _Attendance implements AttendanceRepository {
 
 class _Fences implements GeofenceRepository {
   bool reachable = true;
+  List<Geofence> assigned = _zones;
 
   @override
   Future<Either<Failure, List<Geofence>>> getGeofences() async =>
-      reachable ? const Right(_zones) : const Left(ServerFailure('offline'));
+      reachable ? Right(assigned) : const Left(ServerFailure('offline'));
 
   static const _zones = [
     Geofence(
@@ -193,6 +194,24 @@ void main() {
     final state = container.read(checkInNotifierProvider);
     expect(state.status, CheckInScreenStatus.alreadyCheckedIn);
     expect(state.activeSession?.checkInGeofenceId, 'g1');
+  });
+
+  test('a site taken away during the shift is named as the reason', () async {
+    attendance.open = ActiveSessionInfo(
+      id: 's1',
+      punchIn: DateTime(2027),
+      sessionStatus: 'CHECKED_IN',
+      checkInLatitude: 13.61,
+      checkInLongitude: 79.41,
+    );
+    final notifier = container.read(checkInNotifierProvider.notifier);
+    await notifier.initialise();
+    fences.assigned = const [];
+    await notifier.initiateCheckOut();
+    expect(
+      container.read(checkInNotifierProvider).checkOutError,
+      startsWith('"Site" is no longer one of your work locations.'),
+    );
   });
 
   test('a check-out still in the queue counts as checked out', () async {

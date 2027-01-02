@@ -11,6 +11,7 @@ import '../../../core/sync/sync_provider.dart';
 import '../../../core/sync/sync_state.dart';
 import '../../../injection_container.dart';
 import '../../attendance/domain/repositories/attendance_repository.dart';
+import '../../attendance/presentation/check_in/last_punch_provider.dart';
 import '../../auth/domain/repositories/auth_repository.dart';
 import '../../geofences/domain/repositories/geofence_repository.dart';
 import '../data/models/dashboard_summary_model.dart';
@@ -43,6 +44,16 @@ class DashboardNotifier extends Notifier<DashboardState> {
     });
     ref.listen(syncProvider, (_, next) {
       state = state.copyWith(syncInfo: _mapSync(next));
+    });
+    reloadAfterSync(ref, {
+      SyncItemModule.attendance,
+      SyncItemModule.faults,
+      SyncItemModule.visits,
+    }, load);
+    ref.listen(lastPunchProvider, (_, punch) {
+      final hero = state.attendanceHero;
+      if (punch == null || hero == null) return;
+      state = state.copyWith(attendanceHero: _withPunch(hero, punch));
     });
     return const DashboardState(isLoading: true);
   }
@@ -86,10 +97,29 @@ class DashboardNotifier extends Notifier<DashboardState> {
         state = state.copyWith(isLoading: false, errorMessage: failure.message);
       },
       (summary) {
+        var hero = _mapAttendance(summary.attendance);
+        final punch = ref.read(lastPunchProvider);
+        if (punch != null) {
+          // Saved answers and waiting punches: the server does not know yet.
+          final behind =
+              !ref.read(isOnlineProvider) ||
+              ref
+                  .read(syncProvider)
+                  .queue
+                  .any(
+                    (i) =>
+                        i.module == SyncItemModule.attendance && !i.isFailed,
+                  );
+          if (behind) {
+            hero = _withPunch(hero, punch);
+          } else {
+            ref.read(lastPunchProvider.notifier).state = null;
+          }
+        }
         state = state.copyWith(
           isLoading: false,
           user: _mapUser(summary.user),
-          attendanceHero: _mapAttendance(summary.attendance),
+          attendanceHero: hero,
           kpiCards: _mapKpis(summary.kpiCards),
           quickActions: _buildQuickActions(
             summary,
@@ -142,6 +172,17 @@ class DashboardNotifier extends Notifier<DashboardState> {
       isManager: u.isManager,
     );
   }
+
+  /// The worked time of the day is left out: only the server knows it.
+  AttendanceHeroData _withPunch(AttendanceHeroData hero, LastPunch punch) =>
+      hero.copyWith(
+        status: punch.checkedOutAt == null
+            ? AttendanceHeroStatus.working
+            : AttendanceHeroStatus.checkedOut,
+        checkInTime: punch.checkedInAt,
+        checkOutTime: punch.checkedOutAt,
+        workingDuration: null,
+      );
 
   AttendanceHeroData _mapAttendance(DashboardAttendanceModel a) {
     final status = switch (a.status) {

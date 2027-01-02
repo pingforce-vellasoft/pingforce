@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/sync/sync_provider.dart';
+import '../../../core/sync/sync_state.dart';
 import '../../../injection_container.dart';
 import '../data/visits_remote_data_source.dart';
 import 'visit_state.dart';
@@ -12,14 +14,18 @@ import 'visit_state.dart';
 // after them.
 // ─────────────────────────────────────────────────────────────────────────────
 
-final visitDetailProvider =
-    NotifierProvider.family<VisitDetailNotifier, VisitDetailState, String>(
+/// Dropped when the page closes: a visit moves on while it is not on screen,
+/// so opening it again must ask the server again.
+final visitDetailProvider = NotifierProvider.autoDispose
+    .family<VisitDetailNotifier, VisitDetailState, String>(
   VisitDetailNotifier.new,
 );
 
-class VisitDetailNotifier extends FamilyNotifier<VisitDetailState, String> {
+class VisitDetailNotifier
+    extends AutoDisposeFamilyNotifier<VisitDetailState, String> {
   @override
   VisitDetailState build(String visitId) {
+    reloadAfterSync(ref, {SyncItemModule.visits}, load);
     Future.microtask(load);
     return const VisitDetailState();
   }

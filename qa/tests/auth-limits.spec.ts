@@ -1334,6 +1334,18 @@ test('P2-RBAC-04 + P4-LD-01/02/11 team scope and own-lead scope', async ({
     return (await lead.json()).id as string;
   };
   const teamLead = await createLead(admin, report.userId!);
+  // A manager cannot hand a lead to someone outside the team.
+  const outside = (await (
+    await request.get('/api/v1/auth/me', { headers: admin })
+  ).json()) as { userId: string };
+  expect(
+    (
+      await request.patch(`/api/v1/leads/${teamLead}/assign`, {
+        headers: manager,
+        data: { ownerUserId: outside.userId },
+      })
+    ).status(),
+  ).toBe(403);
   const otherLead = await createLead(admin);
   const visible = await (
     await request.get('/api/v1/leads', { headers: manager })

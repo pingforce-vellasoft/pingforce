@@ -120,28 +120,33 @@ class _FaultListCardState extends State<FaultListCard>
                   const SizedBox(height: AppSpacing.space2),
 
                   // ── Customer + site ─────────────────────────────────
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.business_rounded,
-                        size: AppIconSize.xs,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          '${fault.customerName}  ·  ${fault.siteName}',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                  if (fault.customerName.isNotEmpty ||
+                      fault.siteName.isNotEmpty)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.business_rounded,
+                          size: AppIconSize.xs,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            [
+                              fault.customerName,
+                              fault.siteName,
+                            ].where((t) => t.isNotEmpty).join('  ·  '),
+                            style: AppTypography.bodySmall.copyWith(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
 
                   const SizedBox(height: AppSpacing.space3),
 

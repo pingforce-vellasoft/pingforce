@@ -487,6 +487,8 @@ jobs:
           username: ${{ secrets.OCI_SSH_USER }}
           key: ${{ secrets.OCI_SSH_KEY }}
           envs: GH_TOKEN,GITHUB_ACTOR,GITHUB_REPOSITORY,GITHUB_SHA
+          # Room for the backup and three download attempts (default is 10m).
+          command_timeout: 30m
           script: |
             set -euo pipefail
             cd /opt/pingforce
@@ -563,7 +565,18 @@ jobs:
             # api + migrate share the GHCR image built by the package job; the
             # rest are third-party. `up -d` runs jwt-keygen and migrate as gated
             # one-shots, so no separate migrate invocation is needed here.
-            docker compose pull
+            #
+            # A download from GHCR can stall without an error and once used up
+            # the whole deploy time. Stop a stuck one and start it again.
+            for attempt in 1 2 3; do
+              if timeout 420 docker compose pull --quiet; then break; fi
+              if [ "$attempt" = 3 ]; then
+                echo "::error::Image download failed three times; the running version was not touched"
+                exit 1
+              fi
+              echo "Image download failed or stalled (attempt ${attempt}); trying again"
+              sleep 10
+            done
             docker compose up -d
             # Grafana reads provisioned dashboards only at startup, and `up -d`
             # does not recreate it when just the mounted files changed.

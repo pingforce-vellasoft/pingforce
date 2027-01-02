@@ -4,6 +4,7 @@ import {
   BadRequestException,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { EventBus } from '@nestjs/cqrs';
 import { createHash } from 'crypto';
@@ -30,7 +31,7 @@ const REFERENCE_FIELDS: readonly LeadReferenceKind[] = [
   'ownerUserId',
 ];
 
-type LeadAction = 'READ' | 'UPDATE' | 'DELETE' | 'CONVERT';
+type LeadAction = 'CREATE' | 'READ' | 'UPDATE' | 'DELETE' | 'CONVERT';
 
 /** 3.4 LeadManagement README "Lead Pipeline" default stages, in order. */
 export const DEFAULT_PIPELINE_STAGES = [
@@ -80,6 +81,12 @@ export class LeadService {
     createLeadDto: CreateLeadDto,
   ): Promise<Lead> {
     await this.assertReferences(tenantId, createLeadDto);
+    await this.assertOwnerInScope(
+      tenantId,
+      actorUserId,
+      'CREATE',
+      createLeadDto.ownerUserId,
+    );
     // createdBy is one of the two scope fields: without it a READ_OWN user
     // could not see a lead they just created without owning it.
     return this.leadRepository.createLead(tenantId, createLeadDto, actorUserId);
@@ -177,8 +184,22 @@ export class LeadService {
     actorUserId: string,
     updateLeadDto: UpdateLeadDto,
   ): Promise<Lead> {
-    await this.findVisibleOr404(tenantId, id, actorUserId, 'UPDATE');
+    const lead = await this.findVisibleOr404(
+      tenantId,
+      id,
+      actorUserId,
+      'UPDATE',
+    );
     await this.assertReferences(tenantId, updateLeadDto);
+    // A form that sends the unchanged owner back is not a reassignment.
+    if (updateLeadDto.ownerUserId !== lead.ownerUserId) {
+      await this.assertOwnerInScope(
+        tenantId,
+        actorUserId,
+        'UPDATE',
+        updateLeadDto.ownerUserId,
+      );
+    }
     return this.leadRepository.updateLead(tenantId, id, {
       ...updateLeadDto,
       updatedBy: actorUserId,
@@ -193,6 +214,7 @@ export class LeadService {
   ): Promise<Lead> {
     await this.findVisibleOr404(tenantId, id, actorUserId, 'UPDATE');
     await this.assertReferences(tenantId, { ownerUserId });
+    await this.assertOwnerInScope(tenantId, actorUserId, 'UPDATE', ownerUserId);
     return this.leadRepository.updateLead(tenantId, id, {
       ownerUserId,
       updatedBy: actorUserId,
@@ -470,6 +492,28 @@ export class LeadService {
    * linked to another tenant's rows, and the detail includes would return
    * them (for an owner: their email and phone).
    */
+  /** A lead may only be given to someone within the caller's data scope. */
+  private async assertOwnerInScope(
+    tenantId: string,
+    actorUserId: string,
+    action: LeadAction,
+    ownerUserId?: string,
+  ): Promise<void> {
+    if (!ownerUserId || ownerUserId === actorUserId) return;
+    const scope = await this.rbacService.resolveScopeIds(
+      tenantId,
+      actorUserId,
+      'LEADS',
+      [action],
+    );
+    if (
+      scope.kind !== 'ALL' &&
+      !(scope.kind === 'IDS' && scope.userIds.includes(ownerUserId))
+    ) {
+      throw new ForbiddenException('This employee is not in your team');
+    }
+  }
+
   private async assertReferences(
     tenantId: string,
     refs: Partial<Record<LeadReferenceKind, string | undefined>>,

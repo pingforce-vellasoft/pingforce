@@ -5,7 +5,8 @@ COPY package.json package-lock.json ./
 COPY prisma ./prisma
 # npm install like apps/api/Dockerfile and ci.yml: npm ci refuses the lock
 # file until it is synced with package.json (open checklist item).
-RUN npm install --no-fund --no-audit
+# npm sometimes fails on its own download cache (EEXIST): try once more.
+RUN npm install --no-fund --no-audit || (npm cache clean --force && npm install --no-fund --no-audit)
 COPY . .
 ENV NX_DAEMON=false
 RUN npx nx build api --configuration=production && npx nx build admin --configuration=qa

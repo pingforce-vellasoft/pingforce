@@ -8,7 +8,8 @@ WORKDIR /app
 # We copy the prisma folder early because package.json has a postinstall script that runs prisma generate
 COPY package*.json ./
 COPY prisma ./prisma
-RUN npm install
+# npm sometimes fails on its own download cache (EEXIST): try once more.
+RUN npm install || (npm cache clean --force && npm install)
 
 # Copy the rest of the workspace source code
 COPY . .
@@ -28,7 +29,7 @@ ENV NODE_ENV=production
 # Copy package files and install only production dependencies
 # We use --ignore-scripts to prevent postinstall from trying to run prisma generate again
 COPY package*.json ./
-RUN npm install --omit=dev --ignore-scripts && npm cache clean --force
+RUN (npm install --omit=dev --ignore-scripts || (npm cache clean --force && npm install --omit=dev --ignore-scripts)) && npm cache clean --force
 
 # Copy the generated Prisma client from the builder stage
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma

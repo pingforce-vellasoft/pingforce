@@ -24,7 +24,13 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
   final TextEditingController _searchController = TextEditingController();
   late final TabController _tabController;
 
-  final List<String> _tabs = ['All', 'Open', 'In Progress', 'Overdue', 'Closed'];
+  final List<String> _tabs = [
+    'All',
+    'Open',
+    'In Progress',
+    'Overdue',
+    'Closed',
+  ];
 
   @override
   void initState() {
@@ -71,7 +77,8 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
 
       // ── FAB (create fault if permitted) ─────────────────────────────────
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => ref.read(faultNotifierProvider.notifier).goToCreate(context),
+        onPressed: () =>
+            ref.read(faultNotifierProvider.notifier).goToCreate(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Report Fault'),
       ),
@@ -127,28 +134,34 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
         AppSpacing.screenHorizontal,
         AppSpacing.space2,
       ),
-      child: SearchBar(
-        controller: _searchController,
-        hintText: 'Search faults by ID, customer, or description...',
-        leading: const Icon(Icons.search_rounded),
-        trailing: [
-          if (_searchController.text.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.clear_rounded),
-              onPressed: () {
-                _searchController.clear();
-                ref.read(faultNotifierProvider.notifier).onSearchChanged('');
-              },
-            ),
-        ],
-        onChanged: (q) =>
-            ref.read(faultNotifierProvider.notifier).onSearchChanged(q),
-        elevation: const WidgetStatePropertyAll(0),
-        backgroundColor: WidgetStatePropertyAll(
-          Theme.of(context).colorScheme.surfaceContainerHigh,
-        ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: AppRadius.pillAll),
+      // The app's 56 px input height would push the hint to the top.
+      child: Theme(
+        data: Theme.of(
+          context,
+        ).copyWith(inputDecorationTheme: const InputDecorationTheme()),
+        child: SearchBar(
+          controller: _searchController,
+          hintText: 'Search faults',
+          leading: const Icon(Icons.search_rounded),
+          trailing: [
+            if (_searchController.text.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.clear_rounded),
+                onPressed: () {
+                  _searchController.clear();
+                  ref.read(faultNotifierProvider.notifier).onSearchChanged('');
+                },
+              ),
+          ],
+          onChanged: (q) =>
+              ref.read(faultNotifierProvider.notifier).onSearchChanged(q),
+          elevation: const WidgetStatePropertyAll(0),
+          backgroundColor: WidgetStatePropertyAll(
+            Theme.of(context).colorScheme.surfaceContainerHigh,
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: AppRadius.pillAll),
+          ),
         ),
       ),
     );
@@ -163,21 +176,25 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
       tabAlignment: TabAlignment.start,
       labelStyle: AppTypography.labelMedium,
       tabs: _tabs
-          .map((t) => Tab(
-                child: t == 'Overdue'
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(t),
-                          const SizedBox(width: 4),
-                          Consumer(builder: (_, ref, _) {
+          .map(
+            (t) => Tab(
+              child: t == 'Overdue'
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(t),
+                        const SizedBox(width: 4),
+                        Consumer(
+                          builder: (_, ref, _) {
                             final count = ref
                                 .watch(faultNotifierProvider)
                                 .overdueCount;
                             if (count == 0) return const SizedBox.shrink();
                             return Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 5, vertical: 1),
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
                               decoration: BoxDecoration(
                                 color: PingForceColors.statusCritical,
                                 borderRadius: AppRadius.pillAll,
@@ -191,20 +208,21 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
                                 ),
                               ),
                             );
-                          }),
-                        ],
-                      )
-                    : Text(t),
-              ))
+                          },
+                        ),
+                      ],
+                    )
+                  : Text(t),
+            ),
+          )
           .toList(),
     );
   }
 
   // ── Fault list per tab ─────────────────────────────────────────────────────
 
-  Widget _buildFaultList(
-      BuildContext context, FaultState state, String tab) {
-    if (state.isLoading) {
+  Widget _buildFaultList(BuildContext context, FaultState state, String tab) {
+    if (state.isLoading && state.allFaults.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.screenHorizontal),
         child: FullPageLoader(layout: FullPageLoaderLayout.list),
@@ -290,7 +308,9 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
               title: const Text('Sort by SLA Urgency'),
               leading: const Icon(Icons.alarm_rounded),
               onTap: () {
-                ref.read(faultNotifierProvider.notifier).sortBy(FaultSortBy.sla);
+                ref
+                    .read(faultNotifierProvider.notifier)
+                    .sortBy(FaultSortBy.sla);
                 Navigator.of(ctx).pop();
               },
             ),
@@ -298,7 +318,9 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
               title: const Text('Sort by Priority'),
               leading: const Icon(Icons.flag_rounded),
               onTap: () {
-                ref.read(faultNotifierProvider.notifier).sortBy(FaultSortBy.priority);
+                ref
+                    .read(faultNotifierProvider.notifier)
+                    .sortBy(FaultSortBy.priority);
                 Navigator.of(ctx).pop();
               },
             ),
@@ -306,7 +328,9 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
               title: const Text('Sort by Newest'),
               leading: const Icon(Icons.schedule_rounded),
               onTap: () {
-                ref.read(faultNotifierProvider.notifier).sortBy(FaultSortBy.newest);
+                ref
+                    .read(faultNotifierProvider.notifier)
+                    .sortBy(FaultSortBy.newest);
                 Navigator.of(ctx).pop();
               },
             ),
@@ -314,7 +338,9 @@ class _FaultListScreenState extends ConsumerState<FaultListScreen>
               title: const Text('Sort by Status'),
               leading: const Icon(Icons.list_alt_rounded),
               onTap: () {
-                ref.read(faultNotifierProvider.notifier).sortBy(FaultSortBy.status);
+                ref
+                    .read(faultNotifierProvider.notifier)
+                    .sortBy(FaultSortBy.status);
                 Navigator.of(ctx).pop();
               },
             ),
