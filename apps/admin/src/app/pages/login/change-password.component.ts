@@ -9,12 +9,17 @@ import {
 } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { apiErrorText } from '../../core/services/finance.service';
 
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+
+/** Same rule as the API (IsStrongPassword). */
+const PASSWORD_RULE =
+  /^(?=[^]*[A-Z])(?=[^]*[a-z])(?=[^]*[0-9])(?=[^]*[^A-Za-z0-9])[^]*$/;
 
 function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   const next = group.get('newPassword')?.value;
@@ -64,9 +69,18 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
               <input matInput formControlName="newPassword" type="password" />
               <mat-icon matIconPrefix>lock_open</mat-icon>
               @if (form.get('newPassword')?.hasError('minlength')) {
-                <mat-error>At least 8 characters</mat-error>
+                <mat-error>At least 12 characters</mat-error>
+              } @else if (form.get('newPassword')?.hasError('pattern')) {
+                <mat-error
+                  >Needs a capital letter, a small letter, a number and a
+                  special character</mat-error
+                >
               }
             </mat-form-field>
+            <p class="password-rule">
+              At least 12 characters, with a capital letter, a small letter, a
+              number and a special character such as ! or #.
+            </p>
 
             <mat-form-field appearance="fill" class="full-width">
               <mat-label>Confirm new password</mat-label>
@@ -128,6 +142,11 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
         width: 100%;
         margin-bottom: 8px;
       }
+      .password-rule {
+        margin: 0 0 16px;
+        font-size: 12px;
+        color: #94a3b8;
+      }
       .submit-btn {
         width: 100%;
         margin-top: 16px;
@@ -153,7 +172,14 @@ export class ChangePasswordComponent {
   form: FormGroup = this.fb.group(
     {
       currentPassword: ['', Validators.required],
-      newPassword: ['', [Validators.required, Validators.minLength(8)]],
+      newPassword: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(12),
+          Validators.pattern(PASSWORD_RULE),
+        ],
+      ],
       confirmPassword: ['', Validators.required],
     },
     { validators: passwordsMatch },
@@ -171,12 +197,11 @@ export class ChangePasswordComponent {
       next: () => this.router.navigate(['/login']),
       error: (err) => {
         this.isLoading = false;
-        const message = err?.error?.message;
         // The rule codes (PWD-001) are for developers.
-        this.errorMessage =
-          typeof message === 'string' && message
-            ? message.replace(/^PWD-\d+: /, '')
-            : 'Could not change password. Try again.';
+        this.errorMessage = apiErrorText(
+          err,
+          'Could not change password. Try again.',
+        ).replace(/^PWD-\d+: /, '');
       },
     });
   }
