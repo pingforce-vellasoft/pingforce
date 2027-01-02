@@ -8,6 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { Trim } from '../../../common/decorators/trim.decorator';
 
 export class VerifyInviteDto {
   @IsString()
@@ -110,6 +111,7 @@ export class PortalRefreshDto {
 }
 
 export class PortalUpdateProfileDto {
+  @Trim()
   @IsOptional()
   @IsString()
   @IsNotEmpty()
@@ -132,6 +134,7 @@ export class InviteContactDto {
   @Matches(/^[0-9+\-\s()]{6,20}$/)
   readonly phone?: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)

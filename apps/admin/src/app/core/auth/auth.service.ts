@@ -87,6 +87,19 @@ export class AuthService {
       );
   }
 
+  /** Page opened while signed out. Kept in memory only, never in the address. */
+  requestedPage: string | null = null;
+
+  /** Where to go after signing in: the page asked for, or the start page. */
+  pageAfterLogin(isPlatformAdmin: boolean): string {
+    const asked = this.requestedPage;
+    this.requestedPage = null;
+    // The dashboard shows one workspace's data; a platform admin has none.
+    const area = isPlatformAdmin ? '/dashboard/platform/' : '/dashboard';
+    if (asked?.startsWith(area)) return asked;
+    return isPlatformAdmin ? '/dashboard/platform/tenants' : '/dashboard';
+  }
+
   logout() {
     this.endServerLogin();
     this.signedOutReason.set(null);

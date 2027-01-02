@@ -1,8 +1,10 @@
 import { IsString, IsOptional, IsUUID, IsNotEmpty } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 /** Body for POST /leads/:id/convert (3.4 CUSTOMER_CONVERSION.md §16). */
 export class ConvertLeadDto {
   /** Defaults to the lead's company name, else "firstName lastName". */
+  @Trim()
   @IsOptional()
   @IsString()
   @IsNotEmpty()

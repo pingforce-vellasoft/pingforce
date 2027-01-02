@@ -7,12 +7,15 @@ import {
   IsEnum,
   IsBoolean,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class CreateEmployeeDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   employeeCode!: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   firstName!: string;
@@ -21,6 +24,7 @@ export class CreateEmployeeDto {
   @IsOptional()
   middleName?: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   lastName!: string;

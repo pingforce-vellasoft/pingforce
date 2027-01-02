@@ -24,6 +24,9 @@ import {
 import { calculateLeaveDays, calendarPolicy } from './leave-calendar';
 import { WorkflowEngineService } from '../approvals/workflow-engine.service';
 
+/** Stored when the employee takes a request back, not a decision reason. */
+const WITHDRAWN = 'Withdrawn by employee';
+
 @Injectable()
 export class LeaveService {
   private readonly logger = new Logger(LeaveService.name);
@@ -459,14 +462,7 @@ export class LeaveService {
     id: string,
     requestId?: string,
   ): Promise<LeaveRequest> {
-    return this.cancel(
-      tenantId,
-      userId,
-      id,
-      false,
-      'Withdrawn by employee',
-      requestId,
-    );
+    return this.cancel(tenantId, userId, id, false, WITHDRAWN, requestId);
   }
 
   async cancelApproved(
@@ -609,7 +605,12 @@ export class LeaveService {
         leave.endDate.toISOString().slice(0, 10) +
         ' is ' +
         leave.status.toLowerCase() +
-        '.';
+        '.' +
+        (leave.status !== 'APPROVED' &&
+        leave.decisionReason &&
+        leave.decisionReason !== WITHDRAWN
+          ? ' Reason: ' + leave.decisionReason
+          : '');
       const results = await Promise.allSettled([
         this.inApp.create({
           tenantId: leave.tenantId,

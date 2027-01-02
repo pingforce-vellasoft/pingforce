@@ -232,11 +232,12 @@ export class LoginComponent {
               // New self-signup admin: complete the mandatory onboarding wizard
               // (profile + optional white-label) before the dashboard.
               this.router.navigate(['/onboarding']);
-            } else if (profile?.roleCode === 'SUPER_ADMIN') {
-              // The dashboard shows one workspace's data; a platform admin has none.
-              this.router.navigate(['/dashboard/platform/tenants']);
             } else {
-              this.router.navigate(['/dashboard']);
+              this.router.navigateByUrl(
+                this.authService.pageAfterLogin(
+                  profile?.roleCode === 'SUPER_ADMIN',
+                ),
+              );
             }
           });
         },

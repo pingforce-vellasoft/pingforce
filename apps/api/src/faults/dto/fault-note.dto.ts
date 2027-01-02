@@ -6,8 +6,10 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class AddFaultNoteDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   @MaxLength(2000)

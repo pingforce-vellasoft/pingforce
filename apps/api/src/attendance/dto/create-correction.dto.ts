@@ -5,6 +5,7 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 /** Correction types (ATTENDANCE_CORRECTION.md §4) */
 export const CORRECTION_TYPES = [
@@ -50,6 +51,7 @@ export class CreateCorrectionDto {
   readonly requestedValue!: string;
 
   // Supporting reason is mandatory (ATTENDANCE_CORRECTION.md §9)
+  @Trim()
   @IsNotEmpty()
   @IsString()
   @MaxLength(1000)

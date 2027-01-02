@@ -221,6 +221,20 @@ test('N-AUTH-12 reopening the portal after 30 minutes asks to sign in', async ({
   ).toBeVisible();
 });
 
+test('N-ADM-04 a page opened while signed out is shown after sign-in', async ({
+  page,
+}) => {
+  await page.goto('/dashboard/workforce/leaves');
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel('Workspace ID (Tenant)').fill('QA_ALPHA');
+  await page.getByLabel('Email').fill('approver@qa.pingforce.test');
+  await page
+    .getByLabel('Password', { exact: true })
+    .fill(process.env.QA_TEST_PASSWORD ?? '');
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard\/workforce\/leaves$/);
+});
+
 test('N-RBAC-05/P2-RBAC-07 a team manager gets the pages and buttons of the role only', async ({
   page,
 }) => {

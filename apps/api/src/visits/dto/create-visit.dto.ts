@@ -8,6 +8,7 @@ import {
   IsLatitude,
   IsLongitude,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export const VISIT_TYPES = [
   'PLANNED',
@@ -25,6 +26,7 @@ export const VISIT_TYPES = [
 export const VISIT_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 
 export class CreateVisitDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   readonly purpose!: string;

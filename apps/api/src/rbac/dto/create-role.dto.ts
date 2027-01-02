@@ -7,13 +7,16 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class CreateRoleDto {
+  @Trim()
   @IsNotEmpty()
   @IsString()
   @MaxLength(100)
   readonly name!: string;
 
+  @Trim()
   @IsNotEmpty()
   @IsString()
   @MaxLength(50)

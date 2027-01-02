@@ -510,6 +510,22 @@ describe('Leave decision notifications to the employee', () => {
     },
   );
 
+  it('the in-app message of a rejection gives the reason', async () => {
+    const { service, inApp } = setup();
+    await service.updateLeaveStatus(
+      't1',
+      'r1',
+      'REJECTED',
+      'manager',
+      'Team is short that day',
+    );
+    expect(inApp.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: 'Your leave from 2026-09-21 to 2026-09-21 is rejected. Reason: Team is short that day',
+      }),
+    );
+  });
+
   it('cancellation of approved leave notifies the employee once', async () => {
     const { service, setLeave, notifications } = setup();
     setLeave({ status: 'APPROVED' });

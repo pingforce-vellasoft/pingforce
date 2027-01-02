@@ -3,38 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { retryRead } from './read-retry';
-
-const softDeleteModels = [
-  'Tenant',
-  'User',
-  'UserProfile',
-  'Company',
-  'Department',
-  'Designation',
-  'Branch',
-  'LeaveType',
-  'Employee',
-  'Customer',
-  'PipelineStage',
-  'LeadStatus',
-  'Lead',
-  'Shift',
-  'Attendance',
-  'AttendanceSession',
-  'Team',
-  'LeadSource',
-  'Campaign',
-  'LeadPriority',
-  'AttendancePolicy',
-  'LeaveBalance',
-  'LeaveRequest',
-  'AttendanceBreak',
-  'AttendanceCorrection',
-  'ShiftAssignment',
-  'Geofence',
-  'Visit',
-  'VisitNote',
-];
+import { softDeleteModels } from './soft-delete-models';
 
 type QueryFn = (args: unknown) => Promise<unknown>;
 

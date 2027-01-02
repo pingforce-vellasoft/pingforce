@@ -9,7 +9,7 @@ import { AuthService } from './auth.service';
  * direct navigation with a still-valid token is caught too, then bounces to
  * /change-password.
  */
-export const passwordChangeGuard: CanActivateFn = () => {
+export const passwordChangeGuard: CanActivateFn = (_route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
@@ -25,6 +25,7 @@ export const passwordChangeGuard: CanActivateFn = () => {
   return authService.fetchProfile().pipe(
     map((profile) => {
       if (!profile) {
+        authService.requestedPage = state.url;
         return router.parseUrl('/login');
       }
       return profile.mustChangePassword

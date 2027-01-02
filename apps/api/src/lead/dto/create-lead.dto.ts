@@ -7,12 +7,15 @@ import {
   IsNumber,
   IsUUID,
 } from 'class-validator';
+import { Trim } from '../../common/decorators/trim.decorator';
 
 export class CreateLeadDto {
+  @Trim()
   @IsString()
   @IsNotEmpty()
   leadNumber!: string;
 
+  @Trim()
   @IsString()
   @IsNotEmpty()
   firstName!: string;
