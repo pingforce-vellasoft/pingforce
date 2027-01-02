@@ -41,6 +41,16 @@
   --radius-xl: 24px;
 
   /* No Material theme is loaded, so these would be see-through */
+  /* Without a container shape the padding of outlined fields is invalid CSS
+     and falls back to 0, so the text touches the border. */
+  --mat-form-field-outlined-container-shape: 8px;
+  --mat-form-field-outlined-outline-color: #475569;
+  --mat-form-field-outlined-hover-outline-color: #94a3b8;
+  --mat-form-field-outlined-focus-outline-color: #818cf8;
+  --mat-form-field-outlined-error-outline-color: #f87171;
+  --mat-form-field-outlined-error-hover-outline-color: #f87171;
+  --mat-form-field-outlined-error-focus-outline-color: #f87171;
+  --mat-form-field-error-text-color: #f87171;
   --mat-tooltip-container-color: #334155;
   --mat-tooltip-supporting-text-color: #f8fafc;
   --mat-snack-bar-container-color: #334155;
@@ -201,6 +211,12 @@ h6 {
 .mdc-button--unelevated:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5) !important;
+}
+.mdc-button--raised:disabled,
+.mdc-button--unelevated:disabled {
+  opacity: 0.45;
+  box-shadow: none !important;
+  transform: none;
 }
 .mdc-button--outlined {
   border-color: var(--border-subtle) !important;
@@ -434,7 +450,8 @@ h6 {
   }
 }
 
-.mat-mdc-select-panel {
+.mat-mdc-select-panel,
+.mat-mdc-autocomplete-panel {
   background: #1e293b !important;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
   border-radius: 8px;

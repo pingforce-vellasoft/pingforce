@@ -592,6 +592,12 @@ export class ConnectionService {
         newOlte: target.olteId,
         details: { mergedInto: target.id, movedChildren: children.length },
       });
+      // The source is archived, so the target has to tell what happened.
+      await this.writeHistory(tx, tenantId, currentUser.userId, {
+        connectionId: target.id,
+        action: 'MERGE_RECEIVED',
+        details: { mergedFrom: id, movedChildren: children.length },
+      });
       await this.topology.recalcUsedPorts(tx, tenantId, [
         source.olteId,
         target.olteId,

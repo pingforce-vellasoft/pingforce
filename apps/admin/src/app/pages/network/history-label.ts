@@ -6,6 +6,7 @@ const ACTION_LABELS: Record<string, string> = {
   MOVED: 'Moved',
   SPLIT: 'Split with a junction',
   MERGED: 'Merged into another connection',
+  MERGE_RECEIVED: 'Another connection was merged into this one',
   DISCONNECTED: 'Disconnected',
   RECONNECTED: 'Reconnected',
 };
