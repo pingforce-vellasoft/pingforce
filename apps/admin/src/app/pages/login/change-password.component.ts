@@ -9,6 +9,9 @@ import {
 } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { PasswordRulesComponent } from '../../core/components/password-rules.component';
+import { strongPassword } from '../../core/password-rules';
+import { apiErrorText } from '../../core/services/finance.service';
 
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -32,6 +35,7 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
     MatInputModule,
     MatButtonModule,
     MatIconModule,
+    PasswordRulesComponent,
   ],
   template: `
     <div class="cp-container">
@@ -63,10 +67,9 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
               <mat-label>New password</mat-label>
               <input matInput formControlName="newPassword" type="password" />
               <mat-icon matIconPrefix>lock_open</mat-icon>
-              @if (form.get('newPassword')?.hasError('minlength')) {
-                <mat-error>At least 8 characters</mat-error>
-              }
+              <mat-error>The password does not meet every rule below</mat-error>
             </mat-form-field>
+            <app-password-rules [password]="form.value.newPassword" />
 
             <mat-form-field appearance="fill" class="full-width">
               <mat-label>Confirm new password</mat-label>
@@ -153,7 +156,7 @@ export class ChangePasswordComponent {
   form: FormGroup = this.fb.group(
     {
       currentPassword: ['', Validators.required],
-      newPassword: ['', [Validators.required, Validators.minLength(8)]],
+      newPassword: ['', strongPassword],
       confirmPassword: ['', Validators.required],
     },
     { validators: passwordsMatch },
@@ -171,12 +174,11 @@ export class ChangePasswordComponent {
       next: () => this.router.navigate(['/login']),
       error: (err) => {
         this.isLoading = false;
-        const message = err?.error?.message;
         // The rule codes (PWD-001) are for developers.
-        this.errorMessage =
-          typeof message === 'string' && message
-            ? message.replace(/^PWD-\d+: /, '')
-            : 'Could not change password. Try again.';
+        this.errorMessage = apiErrorText(
+          err,
+          'Could not change password. Try again.',
+        ).replace(/^PWD-\d+: /, '');
       },
     });
   }

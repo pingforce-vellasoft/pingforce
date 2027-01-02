@@ -12,6 +12,7 @@ export default defineConfig({
       'apps/admin/src/app/core/services/portal-messages.spec.ts',
       'apps/admin/src/app/core/auth/page-access.spec.ts',
       'apps/admin/src/app/core/local-date-time.spec.ts',
+      'apps/admin/src/app/core/password-rules.spec.ts',
       'apps/admin/src/app/core/all-pages.spec.ts',
       'apps/admin/src/app/pages/rbac/permission-reach.spec.ts',
     ],

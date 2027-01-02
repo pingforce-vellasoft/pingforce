@@ -14,6 +14,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/auth/auth.service';
+import { PasswordRulesComponent } from '../../core/components/password-rules.component';
+import { strongPassword } from '../../core/password-rules';
+import { apiErrorText } from '../../core/services/finance.service';
 
 @Component({
   selector: 'app-tenant-register',
@@ -27,6 +30,7 @@ import { AuthService } from '../../core/auth/auth.service';
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    PasswordRulesComponent,
   ],
   template: `
     <div class="register-container">
@@ -97,9 +101,9 @@ import { AuthService } from '../../core/auth/auth.service';
                   hidePassword ? 'visibility_off' : 'visibility'
                 }}</mat-icon>
               </button>
-              <mat-hint>At least 12 characters.</mat-hint>
-              <mat-error>Enter at least 12 characters.</mat-error>
+              <mat-error>The password does not meet every rule below</mat-error>
             </mat-form-field>
+            <app-password-rules [password]="registerForm.value.adminPassword" />
 
             @if (errorMessage) {
               <div class="error-message">
@@ -237,8 +241,7 @@ export class TenantRegisterComponent implements OnInit {
       adminFirstName: ['', Validators.required],
       adminLastName: ['', Validators.required],
       adminEmail: ['', [Validators.required, Validators.email]],
-      // Platform policy: 12+ chars (Authentication.md §5).
-      adminPassword: ['', [Validators.required, Validators.minLength(12)]],
+      adminPassword: ['', strongPassword],
     });
   }
 
@@ -281,8 +284,10 @@ export class TenantRegisterComponent implements OnInit {
         },
         error: (err) => {
           this.isLoading = false;
-          this.errorMessage =
-            err.error?.message || 'Registration failed. Please try again.';
+          this.errorMessage = apiErrorText(
+            err,
+            'Registration failed. Please try again.',
+          );
         },
       });
     }
