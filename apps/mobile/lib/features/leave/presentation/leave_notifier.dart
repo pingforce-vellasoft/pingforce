@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../data/models/leave_models.dart';
 import '../domain/repositories/leave_repository.dart';
@@ -70,7 +71,10 @@ class LeaveState {
 // ─────────────────────────────────────────────────────────────────────────────
 
 final leaveNotifierProvider = StateNotifierProvider<LeaveNotifier, LeaveState>(
-  (ref) => LeaveNotifier(),
+  (ref) {
+    ref.watch(sessionEpochProvider);
+    return LeaveNotifier();
+  },
 );
 
 class LeaveNotifier extends StateNotifier<LeaveState> {

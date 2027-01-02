@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../injection_container.dart';
 import '../data/network_map_remote_data_source.dart';
@@ -18,7 +19,10 @@ final networkMapNotifierProvider =
 
 class NetworkMapNotifier extends Notifier<NetworkMapState> {
   @override
-  NetworkMapState build() => const NetworkMapState(isLoading: true);
+  NetworkMapState build() {
+    ref.watch(sessionEpochProvider);
+    return const NetworkMapState(isLoading: true);
+  }
 
   NetworkMapRemoteDataSource get _dataSource =>
       sl<NetworkMapRemoteDataSource>();
@@ -29,7 +33,9 @@ class NetworkMapNotifier extends Notifier<NetworkMapState> {
   }
 
   Future<void> init() async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    // The provider outlives the screen, so start clean: an earlier refusal
+    // must not keep the map closed after access is given back.
+    state = const NetworkMapState(isLoading: true);
     try {
       // Provider config failure must not block the map — default to OSM.
       try {
@@ -82,11 +88,19 @@ class NetworkMapNotifier extends Notifier<NetworkMapState> {
     await _loadMap();
   }
 
-  Future<ConnectionDetail?> loadConnection(String id) async {
+  /// Opens one connection; the message says why when it could not be opened.
+  Future<({ConnectionDetail? detail, String? message})> loadConnection(
+    String id,
+  ) async {
     try {
-      return await _dataSource.fetchConnection(id);
-    } catch (_) {
-      return null;
+      return (detail: await _dataSource.fetchConnection(id), message: null);
+    } catch (e) {
+      return (
+        detail: null,
+        message: isOfflineError(e)
+            ? 'You are offline. Connection details need a signal.'
+            : 'Could not open this connection. Try again.',
+      );
     }
   }
 
@@ -136,7 +150,7 @@ class NetworkMapNotifier extends Notifier<NetworkMapState> {
     }
     state = state.copyWith(
       isLoading: false,
-      errorMessage: 'Could not load the network map. Pull to retry.',
+      errorMessage: 'Could not load the connection map. Tap refresh to try again.',
     );
   }
 }

@@ -89,6 +89,7 @@ class NetworkMapRemoteDataSourceImpl implements NetworkMapRemoteDataSource {
       areas: (data['areas'] as List? ?? []).cast<String>(),
       districts: (data['districts'] as List? ?? []).cast<String>(),
       statuses: (data['statuses'] as List? ?? []).cast<String>(),
+      canViewAll: data['canViewAll'] != false,
     );
   }
 

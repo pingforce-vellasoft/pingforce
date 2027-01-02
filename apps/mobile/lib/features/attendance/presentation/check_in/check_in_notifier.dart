@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:local_auth/local_auth.dart';
 
+import '../../../../core/auth/session_epoch.dart';
 import '../../../../core/auth/auth_session.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/hardware/background_location_permission.dart';
@@ -42,6 +43,7 @@ final checkInNotifierProvider = NotifierProvider<CheckInNotifier, CheckInState>(
 class CheckInNotifier extends Notifier<CheckInState> {
   @override
   CheckInState build() {
+    ref.watch(sessionEpochProvider);
     // A queued punch reached the server, or was refused: show what it says now.
     ref.listen(
       syncProvider.select(

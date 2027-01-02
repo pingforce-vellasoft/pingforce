@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../data/models/notification_model.dart';
 import '../domain/repositories/notification_repository.dart';
@@ -48,7 +49,10 @@ class NotificationNotifier extends Notifier<NotificationState> {
   NotificationRepository get _repo => sl<NotificationRepository>();
 
   @override
-  NotificationState build() => const NotificationState();
+  NotificationState build() {
+    ref.watch(sessionEpochProvider);
+    return const NotificationState();
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, clearError: true);

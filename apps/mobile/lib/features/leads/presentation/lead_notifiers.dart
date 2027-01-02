@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../core/network/connectivity_provider.dart';
 import '../../../core/sync/sync_provider.dart';
 import '../../../core/sync/sync_state.dart';
@@ -39,6 +40,7 @@ final leadListProvider = NotifierProvider<LeadListNotifier, LeadListState>(
 class LeadListNotifier extends Notifier<LeadListState> {
   @override
   LeadListState build() {
+    ref.watch(sessionEpochProvider);
     Future.microtask(load);
     return const LeadListState(isLoading: true);
   }

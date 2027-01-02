@@ -1,3 +1,4 @@
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/network_map/presentation/network_map_state.dart';
 import 'package:mobile/features/network_map/presentation/widgets/free_map_view.dart';
@@ -66,5 +67,22 @@ void main() {
         'MAINTENANCE',
       ]),
     );
+  });
+
+  test('the map opens on its nodes', () {
+    MapNode node(double lat) => MapNode(
+      id: '$lat',
+      isOlte: false,
+      code: 'C',
+      name: '',
+      status: 'ACTIVE',
+      nodeType: 'CUSTOMER',
+      latitude: lat,
+      longitude: 79.4,
+    );
+    expect(fitFor(const []), isNull);
+    expect((fitFor([node(13.6)])! as FitCoordinates).maxZoom, 15);
+    final fit = fitFor([node(13.6), node(13.7)])! as FitCoordinates;
+    expect(fit.coordinates, hasLength(2));
   });
 }

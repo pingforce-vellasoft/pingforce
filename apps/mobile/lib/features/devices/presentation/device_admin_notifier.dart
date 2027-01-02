@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../domain/entities/employee_device.dart';
 import '../domain/repositories/device_admin_repository.dart';
@@ -81,7 +82,10 @@ class DeviceAdminNotifier extends Notifier<DeviceAdminState> {
   static const _pageSize = 50;
 
   @override
-  DeviceAdminState build() => const DeviceAdminState();
+  DeviceAdminState build() {
+    ref.watch(sessionEpochProvider);
+    return const DeviceAdminState();
+  }
 
   Future<void> loadAll() async {
     await Future.wait([loadDevices(), loadRequests()]);

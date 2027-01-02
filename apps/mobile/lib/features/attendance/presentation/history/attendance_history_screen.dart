@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/auth/session_epoch.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../injection_container.dart';
 import '../../data/datasources/attendance_history_remote_data_source.dart';
@@ -49,7 +50,10 @@ final _attHistoryProvider =
 
 class _AttHistoryNotifier extends Notifier<_HistoryState> {
   @override
-  _HistoryState build() => const _HistoryState();
+  _HistoryState build() {
+    ref.watch(sessionEpochProvider);
+    return const _HistoryState();
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, errorMessage: null);

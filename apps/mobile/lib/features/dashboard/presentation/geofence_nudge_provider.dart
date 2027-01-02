@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../../geofences/domain/repositories/geofence_repository.dart';
 
@@ -59,6 +60,7 @@ final geofenceNudgeDismissalProvider =
 /// API or offline error never shows a false "set up a geofence first" prompt to
 /// a tenant that has them.
 final tenantHasGeofenceProvider = FutureProvider<bool>((ref) async {
+  ref.watch(sessionEpochProvider);
   final result = await sl<GeofenceRepository>().getGeofences();
   return result.fold((_) => true, (items) => items.isNotEmpty);
 });

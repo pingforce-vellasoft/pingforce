@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../../dashboard/presentation/geofence_nudge_provider.dart';
 import '../domain/entities/geofence.dart';
@@ -49,7 +50,10 @@ class GeofenceNotifier extends Notifier<GeofenceState> {
   GeofenceRepository get _repo => sl<GeofenceRepository>();
 
   @override
-  GeofenceState build() => const GeofenceState();
+  GeofenceState build() {
+    ref.watch(sessionEpochProvider);
+    return const GeofenceState();
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, clearError: true);

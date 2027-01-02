@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../core/hardware/hardware_service.dart';
 import '../../../core/network/connectivity_provider.dart';
 import '../../../core/sync/sync_provider.dart';
@@ -22,7 +23,10 @@ final visitNotifierProvider =
 
 class VisitNotifier extends Notifier<VisitState> {
   @override
-  VisitState build() => const VisitState(isLoading: true);
+  VisitState build() {
+    ref.watch(sessionEpochProvider);
+    return const VisitState(isLoading: true);
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, errorMessage: null);

@@ -67,7 +67,9 @@ class DashboardHeader extends ConsumerWidget {
                       children: [
                         TextSpan(text: '${state.greeting}, '),
                         TextSpan(
-                          text: user?.firstName ?? 'there',
+                          text: (user?.firstName ?? '').isEmpty
+                              ? 'there'
+                              : user!.firstName,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         TextSpan(text: ' ${state.greetingEmoji}'),

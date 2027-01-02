@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../core/auth/auth_session.dart';
 import '../../../core/error/failures.dart';
 import '../../../core/navigation/app_shell.dart';
@@ -182,6 +183,8 @@ class LoginNotifier extends Notifier<LoginState> {
             .read(syncProvider.notifier)
             .onSignedIn()
             .timeout(const Duration(seconds: 3), onTimeout: () {});
+        // Nothing the previous person loaded may show for this one.
+        ref.read(sessionEpochProvider.notifier).next();
         AuthSession.instance.signIn(
           roleCode: user.role,
           mustChangePassword: user.mustChangePassword,

@@ -1156,7 +1156,7 @@ export class NetworkMapComponent implements AfterViewInit, OnDestroy {
       .open(ConfirmDialogComponent, {
         data: {
           title: 'Delete OLTE',
-          message: 'Delete',
+          message: 'Delete ',
           emphasis: olte.code,
           messageSuffix: '?',
           subMessage:

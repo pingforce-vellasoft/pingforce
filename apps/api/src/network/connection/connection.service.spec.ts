@@ -340,6 +340,12 @@ describe('ConnectionService', () => {
         'olte-1',
         'olte-2',
       ]);
+      expect(prisma.connectionHistory.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          connectionId: 't',
+          action: 'MERGE_RECEIVED',
+        }),
+      });
     });
   });
 

@@ -262,7 +262,9 @@ abstract final class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: colorScheme.surfaceContainerHighest,
         selectedColor: colorScheme.secondaryContainer,
-        labelStyle: AppTypography.labelMedium,
+        labelStyle: AppTypography.labelMedium.copyWith(
+          color: colorScheme.onSurface,
+        ),
         padding: AppSpacing.chipPaddingAll,
         shape: const RoundedRectangleBorder(
           borderRadius: AppRadius.xsAll,

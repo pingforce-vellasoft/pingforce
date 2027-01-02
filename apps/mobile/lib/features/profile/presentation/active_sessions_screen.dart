@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../data/profile_remote_data_source.dart';
 import 'profile_models.dart';
@@ -49,7 +50,10 @@ final _sessionsProvider =
 
 class _SessionsNotifier extends Notifier<_SessionsState> {
   @override
-  _SessionsState build() => const _SessionsState();
+  _SessionsState build() {
+    ref.watch(sessionEpochProvider);
+    return const _SessionsState();
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, errorMessage: null);

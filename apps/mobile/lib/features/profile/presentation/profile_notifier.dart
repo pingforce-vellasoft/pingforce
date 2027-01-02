@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../data/profile_remote_data_source.dart';
 import 'profile_models.dart';
@@ -25,7 +26,10 @@ final profileNotifierProvider =
 
 class ProfileNotifier extends Notifier<ProfileState> {
   @override
-  ProfileState build() => const ProfileState();
+  ProfileState build() {
+    ref.watch(sessionEpochProvider);
+    return const ProfileState();
+  }
 
   Future<void> load() async {
     // Keep any already-loaded profile visible while refreshing so a pull-to-
