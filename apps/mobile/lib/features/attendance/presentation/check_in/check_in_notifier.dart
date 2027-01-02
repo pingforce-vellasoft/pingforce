@@ -27,6 +27,7 @@ import '../../domain/usecases/get_today_query.dart';
 import '../../domain/repositories/attendance_repository.dart';
 import '../../domain/usecases/punch_command.dart' as punch_uc;
 import 'check_in_state.dart';
+import 'last_punch_provider.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CHECK-IN NOTIFIER  (CHECKIN_FLOW_SPEC.md §6 state machine)
@@ -519,6 +520,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
         return;
       }
       await _enqueueOfflinePunch(location, biometricVerified, 'CHECK_IN');
+      _notePunch(DateTime.now());
       // Track the on-shift operator even for an offline check-in — pings buffer
       // in the sync queue and upload on reconnect.
       final offlineSessionId = state.activeSession?.sessionId;
@@ -582,6 +584,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
         // the UI clears the active session and stops tracking instead of
         // faking a fresh check-in.
         if (session.punchOut != null) {
+          _notePunch(session.punchIn, out: session.punchOut);
           state = state.copyWith(
             status: CheckInScreenStatus.readyToCheckIn,
             buttonMode: CheckInButtonMode.enabledNormal,
@@ -593,6 +596,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
           return;
         }
 
+        _notePunch(session.punchIn);
         state = state.copyWith(
           status: CheckInScreenStatus.success,
           buttonMode: CheckInButtonMode.success,
@@ -778,6 +782,14 @@ class CheckInNotifier extends Notifier<CheckInState> {
     );
   }
 
+  /// Lets Home show the punch even when it cannot ask the server.
+  void _notePunch(DateTime checkedInAt, {DateTime? out}) {
+    ref.read(lastPunchProvider.notifier).state = LastPunch(
+      checkedInAt: checkedInAt,
+      checkedOutAt: out,
+    );
+  }
+
   void dismissSuccess() {
     state = state.copyWith(
       showSuccessOverlay: false,
@@ -852,6 +864,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
         return;
       }
       await _enqueueOfflinePunch(location, biometricVerified, 'CHECK_OUT');
+      _notePunch(session.checkInTime, out: DateTime.now());
       // The queue helper announces a check-in; this was a check-out.
       state = state.copyWith(
         isCheckingOut: false,
@@ -879,6 +892,7 @@ class CheckInNotifier extends Notifier<CheckInState> {
         checkOutError: failure.message,
       ),
       (_) {
+        _notePunch(session.checkInTime, out: DateTime.now());
         state = state.copyWith(
           isCheckingOut: false,
           activeSession: null,
