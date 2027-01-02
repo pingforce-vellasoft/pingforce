@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../core/error/failures.dart';
 import '../../../injection_container.dart';
 import '../domain/entities/geofence_assignment.dart';
@@ -56,7 +57,10 @@ class GeofenceCoverageNotifier extends Notifier<GeofenceCoverageState> {
   GeofenceRepository get _repo => sl<GeofenceRepository>();
 
   @override
-  GeofenceCoverageState build() => const GeofenceCoverageState();
+  GeofenceCoverageState build() {
+    ref.watch(sessionEpochProvider);
+    return const GeofenceCoverageState();
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, clearError: true);
@@ -179,6 +183,7 @@ class GeofenceAssignmentNotifier
 
   @override
   GeofenceAssignmentState build(String geofenceId) {
+    ref.watch(sessionEpochProvider);
     ref.onDispose(() => _searchDebounce?.cancel());
     return const GeofenceAssignmentState();
   }

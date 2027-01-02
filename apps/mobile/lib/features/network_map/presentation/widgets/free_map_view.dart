@@ -59,6 +59,16 @@ String attributionFor(MapProviderConfig config) =>
 /// (FAULTY-adjacent) solid line at a glance.
 bool isDashedEdge(String status) => status == 'DISCONNECTED';
 
+/// The view that shows all [nodes]; null when there are none. A single node
+/// (or several at one spot) stops at street level.
+CameraFit? fitFor(List<MapNode> nodes) => nodes.isEmpty
+    ? null
+    : CameraFit.coordinates(
+        coordinates: [for (final n in nodes) LatLng(n.latitude, n.longitude)],
+        padding: const EdgeInsets.all(48),
+        maxZoom: nodes.length == 1 ? 15 : 18,
+      );
+
 /// Connection map on flutter_map: OLTEs, customer nodes and the links
 /// between them, fitted to the visible nodes.
 class FreeMapView extends StatefulWidget {
@@ -90,20 +100,9 @@ class _FreeMapViewState extends State<FreeMapView> {
   }
 
   void _fitBounds() {
-    final nodes = widget.data.nodes;
-    if (nodes.isEmpty || !mounted) return;
-    if (nodes.length == 1) {
-      _controller.move(LatLng(nodes.first.latitude, nodes.first.longitude), 15);
-      return;
-    }
-    _controller.fitCamera(
-      CameraFit.bounds(
-        bounds: LatLngBounds.fromPoints([
-          for (final n in nodes) LatLng(n.latitude, n.longitude),
-        ]),
-        padding: const EdgeInsets.all(48),
-      ),
-    );
+    final fit = fitFor(widget.data.nodes);
+    if (fit == null || !mounted) return;
+    _controller.fitCamera(fit);
   }
 
   @override
@@ -113,10 +112,10 @@ class _FreeMapViewState extends State<FreeMapView> {
       options: MapOptions(
         initialCenter: const LatLng(13.6288, 79.4192),
         initialZoom: 12,
-        onMapReady: () {
-          _ready = true;
-          _fitBounds();
-        },
+        // Opens straight on the nodes. Opening on the town view and moving
+        // afterwards left its blurred tiles on top when offline.
+        initialCameraFit: fitFor(widget.data.nodes),
+        onMapReady: () => _ready = true,
       ),
       children: [
         TileLayer(

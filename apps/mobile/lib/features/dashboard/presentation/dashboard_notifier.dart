@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../core/navigation/nav_destinations.dart';
 import '../../../core/network/connectivity_provider.dart';
 import '../../../core/sync/sync_provider.dart';
@@ -35,6 +36,7 @@ class DashboardNotifier extends Notifier<DashboardState> {
 
   @override
   DashboardState build() {
+    ref.watch(sessionEpochProvider);
     // React to connectivity + sync changes without a full reload.
     ref.listen(connectivityProvider, (_, next) {
       state = state.copyWith(isOnline: next.isOnline);

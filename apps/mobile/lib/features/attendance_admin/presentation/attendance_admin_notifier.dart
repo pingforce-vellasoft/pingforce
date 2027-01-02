@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../domain/entities/daily_attendance.dart';
 import '../domain/repositories/attendance_admin_repository.dart';
@@ -77,7 +78,10 @@ class AttendanceAdminNotifier extends Notifier<AttendanceAdminState> {
   static const _pageSize = 50;
 
   @override
-  AttendanceAdminState build() => const AttendanceAdminState();
+  AttendanceAdminState build() {
+    ref.watch(sessionEpochProvider);
+    return const AttendanceAdminState();
+  }
 
   Future<void> loadDaily() async {
     state = state.copyWith(isLoadingDaily: true, clearDailyError: true);

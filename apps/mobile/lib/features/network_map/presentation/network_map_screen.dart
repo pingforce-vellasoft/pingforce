@@ -74,7 +74,7 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
           _FilterBar(
             state: state,
             notifier: notifier,
-            showAssignedToggle: isEmployee,
+            showAssignedToggle: isEmployee && state.filters.canViewAll,
           ),
           if (state.mapData.offlineSavedAt case final savedAt?)
             Container(
@@ -84,6 +84,20 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
               child: Text(
                 'Offline — showing the map saved ${savedAgo(savedAt)}. '
                 'Map tiles appear for areas viewed before.',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          if (!state.isLoading &&
+              state.errorMessage == null &&
+              state.mapData.nodes.every((n) => n.isOlte))
+            Container(
+              width: double.infinity,
+              color: Colors.blueGrey.shade100,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(
+                state.assignedOnly
+                    ? 'No connections are assigned to you.'
+                    : 'No connections match these filters.',
                 style: const TextStyle(fontSize: 12),
               ),
             ),
@@ -102,11 +116,14 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
               children: [
                 // One map library on mobile (flutter_map); the tile source
                 // follows the Super Admin platform map setting.
-                FreeMapView(
-                  data: state.mapData,
-                  config: state.mapConfig,
-                  onNodeTap: (node) => _openDetail(node.id),
-                ),
+                // Built once the first answer is in, so it opens on the
+                // route instead of loading the default town view first.
+                if (!state.isLoading || state.mapData.nodes.isNotEmpty)
+                  FreeMapView(
+                    data: state.mapData,
+                    config: state.mapConfig,
+                    onNodeTap: (node) => _openDetail(node.id),
+                  ),
                 if (state.isLoading)
                   const Positioned.fill(
                     child: ColoredBox(
@@ -131,7 +148,8 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
                       ),
                     ),
                   ),
-                Positioned(right: 12, bottom: 24, child: _Legend()),
+                if (state.errorMessage == null)
+                  Positioned(right: 12, bottom: 24, child: _Legend()),
               ],
             ),
           ),
@@ -141,10 +159,16 @@ class _NetworkMapScreenState extends ConsumerState<NetworkMapScreen> {
   }
 
   Future<void> _openDetail(String connectionId) async {
-    final detail = await ref
+    final (:detail, :message) = await ref
         .read(networkMapNotifierProvider.notifier)
         .loadConnection(connectionId);
-    if (detail == null || !mounted) return;
+    if (!mounted) return;
+    if (detail == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message!)));
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,

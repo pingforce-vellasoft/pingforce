@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../data/customer_faults_remote_data_source.dart';
 import 'complaint_state.dart';
@@ -15,7 +16,10 @@ final complaintNotifierProvider =
 /// server's view is the only trustworthy one after a write.
 class ComplaintNotifier extends Notifier<ComplaintState> {
   @override
-  ComplaintState build() => const ComplaintState();
+  ComplaintState build() {
+    ref.watch(sessionEpochProvider);
+    return const ComplaintState();
+  }
 
   CustomerFaultsRemoteDataSource get _remote =>
       sl<CustomerFaultsRemoteDataSource>();

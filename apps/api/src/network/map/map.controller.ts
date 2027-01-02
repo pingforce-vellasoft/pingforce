@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../../rbac/guards/rbac.guard';
+import { RbacService } from '../../rbac/rbac.service';
 import { RequirePermission } from '../../rbac/decorators/require-permission.decorator';
 import {
   CurrentTenant,
@@ -20,7 +21,10 @@ import { NetworkMapService } from './map.service';
 @UseGuards(JwtAuthGuard, RbacGuard, NetworkFeatureGuard)
 @Controller('network')
 export class NetworkMapController {
-  constructor(private readonly mapService: NetworkMapService) {}
+  constructor(
+    private readonly mapService: NetworkMapService,
+    private readonly rbacService: RbacService,
+  ) {}
 
   @Get('map')
   @RequirePermission('NETWORK', 'READ')
@@ -54,8 +58,17 @@ export class NetworkMapController {
   /** Filter dropdown options — READ_OWN so employees can populate the bar. */
   @Get('filters')
   @RequirePermission('NETWORK', 'READ_OWN')
-  getFilters(@CurrentTenant() tenantId: string) {
-    return this.mapService.getFilters(tenantId);
+  async getFilters(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() currentUser: CurrentUserContext,
+  ) {
+    const [filters, canViewAll] = await Promise.all([
+      this.mapService.getFilters(tenantId),
+      tenantId === 'SYSTEM' ||
+        this.rbacService.hasPermission(currentUser.userId, 'NETWORK', 'READ'),
+    ]);
+    // Tells the app whether to offer more than "my routes".
+    return { ...filters, canViewAll };
   }
 
   /** Active map provider + client rendering keys (Super Admin controlled). */

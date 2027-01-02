@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../injection_container.dart';
+import '../../../core/auth/session_epoch.dart';
 import '../../../core/network/connectivity_provider.dart';
 import '../../../core/sync/sync_provider.dart';
 import '../../../core/sync/sync_state.dart';
@@ -18,7 +19,10 @@ final faultNotifierProvider =
 
 class FaultNotifier extends Notifier<FaultState> {
   @override
-  FaultState build() => const FaultState(isLoading: true);
+  FaultState build() {
+    ref.watch(sessionEpochProvider);
+    return const FaultState(isLoading: true);
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, errorMessage: null);

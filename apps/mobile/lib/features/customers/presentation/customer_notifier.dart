@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../domain/entities/customer.dart';
 import '../domain/repositories/customer_repository.dart';
@@ -78,7 +79,10 @@ class CustomerNotifier extends Notifier<CustomerState> {
   static const _pageSize = 50;
 
   @override
-  CustomerState build() => const CustomerState();
+  CustomerState build() {
+    ref.watch(sessionEpochProvider);
+    return const CustomerState();
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, clearError: true);

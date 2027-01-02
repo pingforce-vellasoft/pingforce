@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/session_epoch.dart';
 import '../../../injection_container.dart';
 import '../domain/entities/employee.dart';
 import '../domain/repositories/employee_repository.dart';
@@ -77,7 +78,10 @@ class EmployeeNotifier extends Notifier<EmployeeState> {
   static const _pageSize = 50;
 
   @override
-  EmployeeState build() => const EmployeeState();
+  EmployeeState build() {
+    ref.watch(sessionEpochProvider);
+    return const EmployeeState();
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, clearError: true);

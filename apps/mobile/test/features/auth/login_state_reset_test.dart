@@ -14,6 +14,7 @@ import 'package:mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:mobile/features/auth/domain/usecases/login_command.dart';
 import 'package:mobile/features/auth/presentation/auth_notifier.dart';
 import 'package:mobile/features/auth/presentation/login_screen.dart';
+import 'package:mobile/features/visits/presentation/visit_notifier.dart';
 import 'package:mobile/injection_container.dart';
 
 class _Repository implements AuthRepository {
@@ -116,6 +117,10 @@ void main() {
     await signIn(tester);
     expect(find.text('HOME'), findsOneWidget);
     expect(repository.logins, 1);
+
+    // Something this person had on screen.
+    await container.read(visitNotifierProvider.notifier).load();
+    expect(container.read(visitNotifierProvider).errorMessage, isNotNull);
     expect(container.read(loginProvider).password, isEmpty);
 
     // Logout returns to the login screen.
@@ -134,6 +139,11 @@ void main() {
     expect(find.text('HOME'), findsOneWidget);
     expect(repository.logins, 2);
     expect(queue.signIns, 2);
+    expect(
+      container.read(visitNotifierProvider).errorMessage,
+      isNull,
+      reason: 'the next person starts with empty screens',
+    );
   });
 
   testWidgets('the workspace of the last sign-in is filled in', (tester) async {

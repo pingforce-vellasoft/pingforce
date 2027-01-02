@@ -436,7 +436,7 @@ export class NetworkMapService {
    * Dropdown options for the map filter bar (web + mobile): OLTE list plus
    * distinct areas/districts. Clients default-select the first entry.
    */
-  async getFilters(tenantId: string): Promise<unknown> {
+  async getFilters(tenantId: string): Promise<Record<string, unknown>> {
     const oltes = await this.prisma.olte.findMany({
       where: { tenantId, deletedAt: null },
       select: {
