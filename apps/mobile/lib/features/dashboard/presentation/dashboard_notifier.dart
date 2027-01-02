@@ -44,6 +44,11 @@ class DashboardNotifier extends Notifier<DashboardState> {
     ref.listen(syncProvider, (_, next) {
       state = state.copyWith(syncInfo: _mapSync(next));
     });
+    reloadAfterSync(ref, {
+      SyncItemModule.attendance,
+      SyncItemModule.faults,
+      SyncItemModule.visits,
+    }, load);
     return const DashboardState(isLoading: true);
   }
 

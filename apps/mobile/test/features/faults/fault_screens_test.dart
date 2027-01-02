@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/core/sync/sync_provider.dart';
+import 'package:mobile/core/sync/sync_state.dart';
 import 'package:mobile/features/faults/data/faults_remote_data_source.dart';
 import 'package:mobile/features/faults/presentation/fault_detail_screen.dart';
 import 'package:mobile/features/faults/presentation/fault_list_screen.dart';
@@ -38,6 +40,12 @@ class _Faults implements FaultsRemoteDataSource {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// An empty queue, without the phone's storage and network checks.
+class _Queue extends SyncNotifier {
+  @override
+  SyncState build() => const SyncState();
+}
+
 void main() {
   late _Faults faults;
   late ProviderContainer container;
@@ -46,7 +54,9 @@ void main() {
     await sl.reset();
     faults = _Faults();
     sl.registerSingleton<FaultsRemoteDataSource>(faults);
-    container = ProviderContainer();
+    container = ProviderContainer(
+      overrides: [syncProvider.overrideWith(_Queue.new)],
+    );
   });
   tearDown(() async {
     container.dispose();

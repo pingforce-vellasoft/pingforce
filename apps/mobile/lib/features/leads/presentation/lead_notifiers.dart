@@ -41,6 +41,7 @@ class LeadListNotifier extends Notifier<LeadListState> {
   @override
   LeadListState build() {
     ref.watch(sessionEpochProvider);
+    reloadAfterSync(ref, {SyncItemModule.leads}, load);
     Future.microtask(load);
     return const LeadListState(isLoading: true);
   }
@@ -123,6 +124,7 @@ class LeadDetailNotifier
     extends AutoDisposeFamilyNotifier<LeadDetailState, String> {
   @override
   LeadDetailState build(String leadId) {
+    reloadAfterSync(ref, {SyncItemModule.leads}, load);
     Future.microtask(load);
     return const LeadDetailState(isLoading: true);
   }

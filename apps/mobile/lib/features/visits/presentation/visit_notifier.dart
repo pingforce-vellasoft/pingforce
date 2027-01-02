@@ -25,6 +25,7 @@ class VisitNotifier extends Notifier<VisitState> {
   @override
   VisitState build() {
     ref.watch(sessionEpochProvider);
+    reloadAfterSync(ref, {SyncItemModule.visits}, load);
     return const VisitState(isLoading: true);
   }
 

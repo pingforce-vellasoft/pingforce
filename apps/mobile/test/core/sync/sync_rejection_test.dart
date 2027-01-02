@@ -93,6 +93,21 @@ void main() {
     expect(container.read(syncProvider).queue, isEmpty);
   });
 
+  test('a screen reloads once when its waiting work has been sent', () async {
+    var visitReloads = 0;
+    var faultReloads = 0;
+    final screen = Provider<void>((ref) {
+      reloadAfterSync(ref, {SyncItemModule.visits}, () async => visitReloads++);
+      reloadAfterSync(ref, {SyncItemModule.faults}, () async => faultReloads++);
+    });
+    container.listen(screen, (_, _) {});
+
+    await container.read(syncProvider.notifier).syncNow();
+    await container.pump();
+    expect(visitReloads, 1);
+    expect(faultReloads, 0, reason: 'no fault was waiting');
+  });
+
   test('work of a user whose login ended waits for that user', () async {
     final sync = container.read(syncProvider.notifier);
     List<String> queued(ProviderContainer c) =>

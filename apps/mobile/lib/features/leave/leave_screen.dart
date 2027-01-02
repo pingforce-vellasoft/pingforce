@@ -563,21 +563,21 @@ class _LeaveBalanceTab extends ConsumerWidget {
                   Expanded(
                     child: _SummaryCount(
                       label: 'Total Available',
-                      value: state.totalAvailable.toStringAsFixed(0),
+                      value: _dayCount(state.totalAvailable),
                       color: PingForceColors.statusSuccess,
                     ),
                   ),
                   Expanded(
                     child: _SummaryCount(
                       label: 'Used This Year',
-                      value: state.totalUsed.toStringAsFixed(0),
+                      value: _dayCount(state.totalUsed),
                       color: Theme.of(context).colorScheme.onPrimaryContainer,
                     ),
                   ),
                   Expanded(
                     child: _SummaryCount(
                       label: 'Pending Approval',
-                      value: state.totalPending.toStringAsFixed(0),
+                      value: _dayCount(state.totalPending),
                       color: PingForceColors.statusWarning,
                     ),
                   ),
@@ -597,6 +597,10 @@ class _LeaveBalanceTab extends ConsumerWidget {
     );
   }
 }
+
+/// Half days count, whole numbers stay short: 17.5, 12.
+String _dayCount(double days) =>
+    days.toStringAsFixed(days == days.roundToDouble() ? 0 : 1);
 
 class _SummaryCount extends StatelessWidget {
   const _SummaryCount({

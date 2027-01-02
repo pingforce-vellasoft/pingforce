@@ -198,13 +198,13 @@ class _FaultDetailScreenState extends ConsumerState<FaultDetailScreen>
               _DetailRow(
                 icon: Icons.business_rounded,
                 label: 'Customer',
-                value: s.customerName,
+                value: s.customerName.isEmpty ? 'Not set' : s.customerName,
               ),
               const Divider(height: AppSpacing.space5),
               _DetailRow(
                 icon: Icons.location_on_rounded,
                 label: 'Site',
-                value: s.siteName,
+                value: s.siteName.isEmpty ? 'Not set' : s.siteName,
               ),
               if (fault.customerPhone != null) ...[
                 const Divider(height: AppSpacing.space5),

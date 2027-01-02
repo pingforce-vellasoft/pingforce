@@ -187,7 +187,7 @@ class _CreateAttemptScreenState extends ConsumerState<CreateAttemptScreen> {
               ),
               validator: (v) =>
                   _outcome == 'RESOLVED' && (v == null || v.trim().isEmpty)
-                  ? 'Work notes are required for a resolved attempt'
+                  ? 'Work notes are required'
                   : null,
             ),
             TextFormField(

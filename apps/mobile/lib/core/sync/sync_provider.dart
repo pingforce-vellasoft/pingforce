@@ -54,6 +54,25 @@ final lastSyncedLabelProvider = Provider<String>(
 /// ended. Every item carries its owner instead.
 const String syncQueueBoxName = 'sync_queue';
 
+/// Runs [reload] when the last waiting item of [modules] has been handled, so
+/// that a screen shows the server's answer without being pulled down first.
+void reloadAfterSync(
+  Ref ref,
+  Set<SyncItemModule> modules,
+  Future<void> Function() reload,
+) {
+  ref.listen(
+    syncProvider.select(
+      (s) => s.queue
+          .where((i) => modules.contains(i.module) && !i.isFailed)
+          .length,
+    ),
+    (previous, next) {
+      if ((previous ?? 0) > 0 && next == 0) unawaited(reload());
+    },
+  );
+}
+
 // ── Notifier ───────────────────────────────────────────────────────────────
 
 class SyncNotifier extends Notifier<SyncState> {
