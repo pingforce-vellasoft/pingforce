@@ -391,10 +391,7 @@ const JUNCTION_COLOR = '#6a1b9a';
               <span class="label">Remarks</span>
               <span>{{ conn.remarks }}</span>
             </div>
-            <p
-              class="muted"
-              *ngIf="conn.latitude == null || conn.longitude == null"
-            >
+            <p class="muted" *ngIf="!hasLocation(conn)">
               No location set, so it is not shown on the map. Add one with Edit.
             </p>
             <div class="detail-children" *ngIf="conn.childConnections?.length">
@@ -1326,6 +1323,12 @@ export class NetworkMapComponent implements AfterViewInit, OnDestroy {
     if (selectedId) {
       this.loadConnection(selectedId);
     }
+  }
+
+  hasLocation(conn: NetworkConnection): boolean {
+    return (
+      (conn.latitude ?? null) !== null && (conn.longitude ?? null) !== null
+    );
   }
 
   statusColor(status: string): string {

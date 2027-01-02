@@ -1,3 +1,4 @@
+import { getHeapStatistics } from 'node:v8';
 import { Controller, Get, Inject } from '@nestjs/common';
 import {
   HealthCheck,
@@ -6,6 +7,14 @@ import {
   PrismaHealthIndicator,
 } from '@nestjs/terminus';
 import { IPrismaService } from '@pingforce-monorepo/shared';
+
+/**
+ * Down only when the heap is close to what Node may use. A fixed 150 MB
+ * answered 503 under normal load while about 2 GB was still available.
+ */
+export const HEAP_LIMIT_BYTES = Math.floor(
+  getHeapStatistics().heap_size_limit * 0.9,
+);
 
 @Controller('health')
 export class HealthController {
@@ -21,8 +30,7 @@ export class HealthController {
   check() {
     return this.health.check([
       () => this.db.pingCheck('database', this.prisma as any),
-      // Optional: check if memory exceeds 150MB
-      () => this.memory.checkHeap('memory_heap', 150 * 1024 * 1024),
+      () => this.memory.checkHeap('memory_heap', HEAP_LIMIT_BYTES),
     ]);
   }
 }
