@@ -118,7 +118,7 @@ describe('LeadService', () => {
           sourceId: 'so',
           campaignId: 'c',
           priorityId: 'p',
-          ownerUserId: 'o',
+          ownerUserId: USER,
         }),
       );
       expect(repo.referenceExists.mock.calls).toEqual([
@@ -127,7 +127,7 @@ describe('LeadService', () => {
         ['sourceId', TENANT, 'so'],
         ['campaignId', TENANT, 'c'],
         ['priorityId', TENANT, 'p'],
-        ['ownerUserId', TENANT, 'o'],
+        ['ownerUserId', TENANT, USER],
       ]);
     });
 
@@ -242,6 +242,30 @@ describe('LeadService', () => {
       await expect(
         service.updateStage(TENANT, LEAD, USER, 'stage-2'),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('refuses an owner outside the caller team', async () => {
+      const refused = 'This employee is not in your team';
+      await expect(
+        service.create(TENANT, USER, dto({ ownerUserId: 'outsider' })),
+      ).rejects.toThrow(refused);
+      await expect(
+        service.assignOwner(TENANT, LEAD, USER, 'outsider'),
+      ).rejects.toThrow(refused);
+      await expect(
+        service.update(TENANT, LEAD, USER, { ownerUserId: 'outsider' }),
+      ).rejects.toThrow(refused);
+      expect(repo.createLead).not.toHaveBeenCalled();
+      expect(repo.updateLead).not.toHaveBeenCalled();
+    });
+
+    it('lets a caller with the whole workspace choose any owner', async () => {
+      rbac.resolveScopeIds.mockResolvedValue({ kind: 'ALL' });
+      await service.assignOwner(TENANT, LEAD, USER, 'outsider');
+      expect(repo.updateLead).toHaveBeenCalledWith(TENANT, LEAD, {
+        ownerUserId: 'outsider',
+        updatedBy: USER,
+      });
     });
 
     it('deletes with the DELETE scope', async () => {
