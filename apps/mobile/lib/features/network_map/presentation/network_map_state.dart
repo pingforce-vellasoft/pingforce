@@ -27,7 +27,7 @@ class NetworkFilters {
     this.areas = const [],
     this.districts = const [],
     this.statuses = const [],
-    this.canViewAll = true,
+    this.canViewAll = false,
   });
 
   final List<OlteOption> oltes;
@@ -35,7 +35,8 @@ class NetworkFilters {
   final List<String> districts;
   final List<String> statuses;
 
-  /// False when the account may only see its own routes.
+  /// True when the account may see more than its own routes. Stays false
+  /// until the server has answered.
   final bool canViewAll;
 }
 

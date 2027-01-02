@@ -35,7 +35,8 @@ export class DashboardService {
     // A user without an employee record (e.g. tenant admin) still gets a
     // valid, mostly-empty dashboard rather than an error.
     if (!employee) {
-      return this.emptySummary(ctx, now);
+      const name = await this.repository.findUserName(ctx);
+      return this.emptySummary(ctx, now, name);
     }
 
     const isManager = await this.repository.hasDirectReports(
@@ -348,13 +349,17 @@ export class DashboardService {
     }
   }
 
-  private emptySummary(ctx: AuthContext, now: Date): DashboardSummaryDto {
+  private emptySummary(
+    ctx: AuthContext,
+    now: Date,
+    name: { firstName: string; lastName: string } | null,
+  ): DashboardSummaryDto {
     return {
       user: {
         userId: ctx.userId,
         employeeId: null,
-        firstName: '',
-        lastName: '',
+        firstName: name?.firstName ?? '',
+        lastName: name?.lastName ?? '',
         role: ctx.role,
         department: null,
         avatarUrl: null,

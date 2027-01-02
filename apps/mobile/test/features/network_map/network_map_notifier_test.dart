@@ -47,7 +47,7 @@ class _FakeSource implements NetworkMapRemoteDataSource {
     String? area,
     String? district,
     String? status,
-  }) async => _answer(const NetworkMapData());
+  }) async => canViewAll ? _answer(const NetworkMapData()) : throw _forbidden();
 
   @override
   Future<ConnectionDetail> fetchConnection(String id) async => _answer(
@@ -119,6 +119,21 @@ void main() {
     await notifier.init();
     final state = c.read(networkMapNotifierProvider);
     expect(state.featureDisabled, isFalse);
+    expect(state.mapData.nodes, hasLength(1));
+  });
+
+  test('refresh after opening without signal loads the own routes', () async {
+    final c = container();
+    final notifier = c.read(networkMapNotifierProvider.notifier);
+    source.error = _offline();
+    await notifier.init();
+    expect(c.read(networkMapNotifierProvider).errorMessage, isNotNull);
+
+    source.error = null;
+    await notifier.refresh();
+    final state = c.read(networkMapNotifierProvider);
+    expect(state.featureDisabled, isFalse);
+    expect(state.assignedOnly, isTrue);
     expect(state.mapData.nodes, hasLength(1));
   });
 
