@@ -22,6 +22,7 @@ function makeService(repoOverrides: Partial<RepoMock> = {}) {
       reportingManagerId: null,
       department: { name: 'Operations' },
     }),
+    findUserName: jest.fn().mockResolvedValue(null),
     hasDirectReports: jest.fn().mockResolvedValue(false),
     findTodayAttendance: jest.fn().mockResolvedValue(null),
     faultCounts: jest.fn().mockResolvedValue({ open: 0, overdue: 0 }),
@@ -73,8 +74,12 @@ describe('DashboardService', () => {
   it('returns an empty summary when the user has no employee record', async () => {
     const { service } = makeService({
       findEmployeeByUser: jest.fn().mockResolvedValue(null),
+      findUserName: jest
+        .fn()
+        .mockResolvedValue({ firstName: 'Tenant', lastName: 'Admin' }),
     });
     const summary = await service.getSummary(ctx);
+    expect(summary.user.firstName).toBe('Tenant');
     expect(summary.user.employeeId).toBeNull();
     expect(summary.kpiCards).toHaveLength(0);
     expect(summary.attendance.status).toBe('noShift');

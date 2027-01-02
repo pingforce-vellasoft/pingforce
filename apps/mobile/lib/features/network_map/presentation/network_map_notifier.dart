@@ -24,6 +24,9 @@ class NetworkMapNotifier extends Notifier<NetworkMapState> {
     return const NetworkMapState(isLoading: true);
   }
 
+  /// False until the filters arrived once since the screen was opened.
+  bool _started = false;
+
   NetworkMapRemoteDataSource get _dataSource =>
       sl<NetworkMapRemoteDataSource>();
 
@@ -35,7 +38,8 @@ class NetworkMapNotifier extends Notifier<NetworkMapState> {
   Future<void> init() async {
     // The provider outlives the screen, so start clean: an earlier refusal
     // must not keep the map closed after access is given back.
-    state = const NetworkMapState(isLoading: true);
+    _started = false;
+    state = NetworkMapState(isLoading: true, assignedOnly: _isEmployee);
     try {
       // Provider config failure must not block the map — default to OSM.
       try {
@@ -53,13 +57,16 @@ class NetworkMapNotifier extends Notifier<NetworkMapState> {
         assignedOnly: assignedOnly,
         selectedOlteId: defaultOlte,
       );
+      _started = true;
       await _loadMap();
     } catch (e) {
       _handleError(e);
     }
   }
 
-  Future<void> refresh() => _loadMap();
+  /// After a failed opening it is not known yet whose routes may be asked
+  /// for, so start over instead of requesting the full map.
+  Future<void> refresh() => _started ? _loadMap() : init();
 
   Future<void> selectOlte(String olteId) async {
     state = state.copyWith(selectedOlteId: olteId);

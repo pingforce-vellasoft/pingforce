@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../network/connectivity_provider.dart';
 import '../sync/sync_provider.dart';
@@ -90,6 +91,8 @@ class _OfflineAwareScaffoldState extends ConsumerState<OfflineAwareScaffold> {
   Widget build(BuildContext context) {
     final isOnline = ref.watch(isOnlineProvider);
     final syncState = ref.watch(syncProvider);
+    // Inside the tabs the app shell already shows the banner.
+    final inShell = StatefulNavigationShell.maybeOf(context) != null;
 
     return Scaffold(
       backgroundColor:
@@ -110,7 +113,7 @@ class _OfflineAwareScaffoldState extends ConsumerState<OfflineAwareScaffold> {
               AnimatedSize(
                 duration: AppDurations.normal,
                 curve: AppEasing.standard,
-                child: isOnline
+                child: isOnline || inShell
                     ? const SizedBox.shrink()
                     : AppOfflineBanner(
                         pendingCount: syncState.pendingCount,

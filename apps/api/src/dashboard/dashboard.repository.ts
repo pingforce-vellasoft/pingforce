@@ -37,6 +37,16 @@ export class DashboardRepository {
     });
   }
 
+  /** The account's own name, for users without an employee record. */
+  async findUserName(
+    ctx: AuthContext,
+  ): Promise<{ firstName: string; lastName: string } | null> {
+    return this.prisma.userProfile.findFirst({
+      where: { user: { id: ctx.userId, tenantId: ctx.tenantId } },
+      select: { firstName: true, lastName: true },
+    });
+  }
+
   /** True if anyone reports to this employee (drives the manager team card). */
   async hasDirectReports(
     tenantId: string,

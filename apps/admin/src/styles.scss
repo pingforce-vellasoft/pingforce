@@ -275,6 +275,10 @@ h6 {
 .mdc-form-field {
   color: var(--text-primary) !important;
 }
+/* Room for the floating label of a first field, otherwise it is cut off. */
+.mat-mdc-dialog-title + .mat-mdc-dialog-content {
+  padding-top: 8px !important;
+}
 .mat-mdc-menu-item {
   color: var(--text-primary) !important;
 }
