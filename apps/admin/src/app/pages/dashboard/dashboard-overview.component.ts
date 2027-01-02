@@ -170,25 +170,27 @@ interface QuickAction {
       }
 
       <!-- ── Quick Actions grid ──────────────────────────────────────────── -->
-      <section class="section">
-        <div class="section-header">
-          <h2>Quick Actions</h2>
-        </div>
-        <div class="qa-grid">
-          @for (qa of quickActions(); track qa.id) {
-            <button
-              class="qa-cell"
-              [class.highlighted]="qa.highlighted"
-              (click)="qa.action()"
-            >
-              <span class="qa-icon">
-                <mat-icon>{{ qa.icon }}</mat-icon>
-              </span>
-              <span class="qa-label">{{ qa.label }}</span>
-            </button>
-          }
-        </div>
-      </section>
+      @if (quickActions().length > 0) {
+        <section class="section">
+          <div class="section-header">
+            <h2>Quick Actions</h2>
+          </div>
+          <div class="qa-grid">
+            @for (qa of quickActions(); track qa.id) {
+              <button
+                class="qa-cell"
+                [class.highlighted]="qa.highlighted"
+                (click)="qa.action()"
+              >
+                <span class="qa-icon">
+                  <mat-icon>{{ qa.icon }}</mat-icon>
+                </span>
+                <span class="qa-label">{{ qa.label }}</span>
+              </button>
+            }
+          </div>
+        </section>
+      }
 
       <!-- ── The user's own notifications ────────────────────────────────── -->
       <section class="section">

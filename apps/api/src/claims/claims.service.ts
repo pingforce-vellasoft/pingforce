@@ -33,6 +33,14 @@ export class ClaimsService {
       );
     }
 
+    const category = await this.prisma.expenseCategory.findFirst({
+      where: { id: dto.expenseCategoryId, tenantId },
+      select: { id: true },
+    });
+    if (!category) {
+      throw new NotFoundException('Expense category not found');
+    }
+
     return this.claimsRepository.create(tenantId, {
       employeeId: employee.id,
       expenseCategoryId: dto.expenseCategoryId,
